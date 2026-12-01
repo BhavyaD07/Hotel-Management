@@ -1,0 +1,21 @@
+import os
+
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker, declarative_base
+from dotenv import load_dotenv
+
+load_dotenv()
+
+db_url = os.getenv("db_url")
+
+if not db_url:
+    raise ValueError("db_url is missing from .env")
+
+engine = create_engine(db_url)
+
+SessionLocal = sessionmaker(
+    autocommit=False,
+    autoflush=False,
+    bind=engine)
+
+Base = declarative_base()
