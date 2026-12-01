@@ -172,7 +172,7 @@ class HouseKeepingResponse(BaseModel):
     service_charge: Optional[Decimal]
     status: Optional[str]
     cleaning_started_at:Optional[datetime]
-    cleaning_ended_at:Optional[datetime]
+    cleaning_completed_at:Optional[datetime]
 
 class FoodMenuCreate(BaseModel):
 
@@ -223,14 +223,14 @@ class FoodOrderCreate(BaseModel):
     meal_type: str
     order_time: datetime
     chef_charge: Decimal
-    items: list[FoodOrderItemCreate]
+    items: list[FoodOrderItemResponse]
 
 class FoodOrderUpdate(BaseModel):
     booking_id: Optional[int] = None
     meal_type: Optional[str] = None
     order_time: Optional[datetime] = None
     chef_charge: Decimal
-    items: list[FoodOrderItemCreate]
+    items: list[FoodOrderItemResponse]
 
 
 class FoodOrderResponse(BaseModel):
@@ -242,7 +242,7 @@ class FoodOrderResponse(BaseModel):
     order_time: datetime
     chef_charge: Decimal
     total_amount: Decimal
-    items: list[FoodOrderItemCreate]
+    items: list[FoodOrderItemResponse]
 
 class BillCreate(BaseModel):
     booking_id : int
@@ -1059,17 +1059,6 @@ def get_food_menu(db: Session = Depends(get_db)):
         foods = db.query(FoodMenu).all()
         if not foods:
             raise HTTPException(status_code=404,detail="No food items found")
-
-        for food in foods:
-            if not food.food_name or not food.food_name.strip():
-                raise HTTPException(status_code=400,detail="Invalid food name found")
-
-            if food.food_category not in ["morning", "afternoon", "evening", "night"]:
-                raise HTTPException(status_code=400,detail="Invalid category for food ID")
-
-            if food.food_price is None or food.food_price <= 0:
-                raise HTTPException(status_code=400,detail="Invalid price for food ID")
-
         return foods
     except SQLAlchemyError:
         db.rollback()
@@ -1081,19 +1070,6 @@ def get_food(food_id: int, db: Session = Depends(get_db)):
             raise HTTPException(status_code=400,detail="Food ID must be greater than zero")
 
         food = db.query(FoodMenu).filter(FoodMenu.id == food_id).first()
-
-        if not food:
-            raise HTTPException(status_code=404,detail="Food not found")
-
-        if not food.food_name or not food.food_name.strip():
-            raise HTTPException(status_code=400,detail="Invalid food name in database")
-
-        if food.food_category not in ["morning", "afternoon", "evening", "night"]:
-            raise HTTPException(status_code=400,detail="Invalid food category in database")
-
-        if food.food_price is None or food.food_price <= 0:
-            raise HTTPException(status_code=400,detail="Invalid food price in database")
-
         return food
 
     except SQLAlchemyError:
@@ -1358,6 +1334,63 @@ def get_fooditems(db: Session = Depends(get_db)):
     except SQLAlchemyError:
         db.rollback()
         raise HTTPException(status_code=500,detail="Database error occurred")
+
+
+@app.patch("/foodorderitems/{item_id}", response_model=FoodOrderItemResponse)
+def update_food_order_item(item_id: int,item: FoodOrderItemUpdate,db: Session = Depends(get_db)):
+    try:
+        food_item = db.query(FoodOrderItem).filter(FoodOrderItem.id == item_id).first()
+
+        if not food_item:
+            raise HTTPException(status_code=404,detail="Food order item not found")
+
+        update_data = item.model_dump(exclude_unset=True)
+
+        if not update_data:
+            raise HTTPException(status_code=400,detail="Provide at least one field to update")
+
+        if "menu_id" in update_data:
+            if update_data["menu_id"] <= 0:
+                raise HTTPException(status_code=400,detail="Invalid menu ID")
+
+            menu = db.query(FoodMenu).filter(FoodMenu.id == update_data["menu_id"]).first()
+
+            if not menu:
+                raise HTTPException(
+                    status_code=404,detail="Food menu not found")
+
+            if not menu.is_available:
+                raise HTTPException(status_code=400,detail="Food item is unavailable")
+
+            food_item.menu_id = menu.id
+            food_item.unit_price = menu.food_price
+
+        if "quantity" in update_data:
+            if update_data["quantity"] <= 0:
+                raise HTTPException(status_code=400,detail="Quantity must be greater than zero")
+
+            food_item.quantity = update_data["quantity"]
+
+        db.flush()
+
+        order = db.query(FoodOrder).filter(FoodOrder.id == food_item.order_id).first()
+
+        if not order:
+            raise HTTPException(status_code=404,detail="Food order not found")
+
+        food_total = db.query(func.sum(FoodOrderItem.unit_price * FoodOrderItem.quantity)).filter( FoodOrderItem.order_id == order.id).scalar() or Decimal("0.00")
+
+        order.total_amount = food_total + order.chef_charge
+
+        db.commit()
+        db.refresh(food_item)
+
+        return food_item
+
+    except SQLAlchemyError:
+        db.rollback()
+        raise HTTPException(status_code=500,detail="Database error occurred")
+
 
 @app.get("/bills",response_model=list[BillResponse])
 def get_bill(db:Session =Depends(get_db)):
