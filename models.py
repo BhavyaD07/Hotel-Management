@@ -1,6 +1,4 @@
-
 from sqlalchemy import (Column, Integer, String, ForeignKey,DateTime, Numeric, Boolean)
-
 from sqlalchemy.orm import relationship
 from database import Base
 
@@ -128,3 +126,4 @@ class Bill(Base):
     amount_paid = Column(Numeric(10,2), nullable=False)
 
     booking = relationship("Booking", back_populates="bills")
+

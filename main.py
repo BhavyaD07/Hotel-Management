@@ -132,8 +132,10 @@ class BookingResponse(BaseModel):
 class EmployeeCreate(BaseModel):
     employee_name: str
 
+
 class EmployeeUpdate(BaseModel):
     employee_name: Optional[str] = None
+
 
 class EmployeeResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
@@ -148,6 +150,7 @@ class HouseKeepingCreate(BaseModel):
     service_charge: Decimal
     status: str
 
+
 class HouseKeepingUpdate(BaseModel):
     room_id: Optional[int] = None
     booking_id: Optional[int] = None
@@ -156,6 +159,8 @@ class HouseKeepingUpdate(BaseModel):
     status: Optional[str] = None
     cleaning_started_at:Optional[datetime] = None
     cleaning_completed_at:Optional[datetime] = None
+
+
 
 class HouseKeepingResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
@@ -798,7 +803,7 @@ def delete_booking(booking_id: int,db: Session = Depends(get_db)):
         db.commit()
         db.refresh(dele_booking)
 
-        return {"Booking cancelled successfully"}
+        return {"Booking cancelled successfully",}
 
     except SQLAlchemyError as e:
         db.rollback()
@@ -810,7 +815,6 @@ def get_employees(db: Session = Depends(get_db)):
     try:
         return db.query(Employee).all()
     except SQLAlchemyError as e:
-
         raise HTTPException(status_code=500, detail=str(e))
 
 @app.post("/employees", response_model=EmployeeResponse)
@@ -880,7 +884,6 @@ def get_housekeeping(db:Session=Depends(get_db)):
             raise HTTPException(status_code=404,detail=" housekeeping record not found")
         return housekeeping
     except SQLAlchemyError as e:
-        db.rollback()
         raise HTTPException(status_code=500, detail=str(e))
 @app.post("/housekeepings", response_model=HouseKeepingResponse)
 def create_housekeeping(housekeeping: HouseKeepingCreate,db: Session = Depends(get_db)):
@@ -969,7 +972,6 @@ def update_task(housekeeping_id: int,task: HouseKeepingUpdate,db: Session = Depe
         db_task.booking_id = task.booking_id
         db_task.employee_id = task.employee_id
         db_task.status = task.status
-        db_task.service_charge = task.service_charge
         db_task.cleaning_started_at = task.cleaning_started_at
         db_task.cleaning_completed_at = task.cleaning_completed_at
 
@@ -1002,7 +1004,6 @@ def partial_update(housekeeping_id:int,task:HouseKeepingUpdate,db:Session=Depend
             employee = db.query(Employee).filter(Employee.id==update_task["employee_id"]).first()
             if not employee:
                 raise HTTPException(status_code=404,detail="employee not found")
-
         if booking.status == "check out":
             task.status not in ["cleaning","inprocess"]
             raise HTTPException (status_code=404,detail="Invalid status")
@@ -1014,7 +1015,6 @@ def partial_update(housekeeping_id:int,task:HouseKeepingUpdate,db:Session=Depend
         db.refresh(db_task)
         return db_task
     except SQLAlchemyError as e:
-        db.rollback()
         raise HTTPException(status_code=500, detail=str(e))
 
 @app.put("/housekeeping/{housekeeping_id}/complete")
@@ -1059,6 +1059,17 @@ def get_food_menu(db: Session = Depends(get_db)):
         foods = db.query(FoodMenu).all()
         if not foods:
             raise HTTPException(status_code=404,detail="No food items found")
+
+        for food in foods:
+            if not food.food_name or not food.food_name.strip():
+                raise HTTPException(status_code=400,detail="Invalid food name found")
+
+            if food.food_category not in ["morning", "afternoon", "evening", "night"]:
+                raise HTTPException(status_code=400,detail="Invalid category for food ID")
+
+            if food.food_price is None or food.food_price <= 0:
+                raise HTTPException(status_code=400,detail="Invalid price for food ID")
+
         return foods
     except SQLAlchemyError:
         db.rollback()
@@ -1236,9 +1247,9 @@ def create_food_order(order: FoodOrderCreate,db: Session = Depends(get_db)):
         db.refresh(new_order)
 
         return new_order
-    except SQLAlchemyError as e:
+    except SQLAlchemyError:
         db.rollback()
-        raise HTTPException(status_code=500,detail=str(e))
+        raise HTTPException(status_code=500,detail="Database error occurred")
 
 
 @app.put("/foodorders/{order_id}", response_model=FoodOrderResponse)
@@ -1279,10 +1290,10 @@ def update_order(order_id: int,order: FoodOrderUpdate,db: Session = Depends(get_
             menu = db.query(FoodMenu).filter(FoodMenu.id == item.menu_id).first()
             print("menu", menu)
             if not menu:
-                raise HTTPException(status_code=404,detail="Food item not found")
+                raise HTTPException(status_code=404,detail=f"Food item not found")
 
             if not menu.is_available:
-                raise HTTPException(status_code=400,detail="unavailable")
+                raise HTTPException(status_code=400,detail=f"unavailable")
             quantitys=item.quantity
             food_total += menu.food_price * quantitys           
 
@@ -1364,6 +1375,5 @@ def get_bill(bill_id:int,db:Session=Depends(get_db)):
     except SQLAlchemyError as e:
         raise HTTPException(status_code=500,detail=str(e))
 
-        
-
+    
     
