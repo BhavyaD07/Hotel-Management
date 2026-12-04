@@ -1,7 +1,7 @@
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
-from fastapi import Depends,HTTPException
-from model.database import get_db
+from fastapi import HTTPException
+
 from model.models import Customer
 
 

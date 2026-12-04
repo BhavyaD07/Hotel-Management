@@ -1,6 +1,6 @@
 from apscheduler.schedulers.background import BackgroundScheduler
 from contextlib import asynccontextmanager
-from fastapi import FastAPI
+from fastapi import FastAPI,Depends,HTTPException
 from model.database import engine, Base
 from controller.scheduler_controller import delete_old_bookings
 
@@ -14,7 +14,27 @@ from view import foodorder_routes
 from view import foororderitems_routes 
 from view import bill_routes 
 
+import os
+from fastapi.security import APIKeyHeader
+import secrets
+from fastapi import Security
+from dotenv import load_dotenv
 
+load_dotenv()
+API_KEY= os.getenv("API_KEY")
+api_key_header= APIKeyHeader(name="x-api-key",auto_error=False)
+
+def verify_api_key(api_key: str = Security(api_key_header)):
+
+    if not api_key:
+        raise HTTPException(status_code=401,detail="api key is missing")
+
+    if not secrets.compare_digest(api_key, API_KEY):
+        raise HTTPException(status_code=403,detail="invalid api key")
+
+    return api_key
+
+    
 scheduler = BackgroundScheduler()
 scheduler.add_job(delete_old_bookings,"interval",hours=1,id="delete_old_bookings")
 
@@ -24,8 +44,8 @@ async def lifespan(app: FastAPI):
     yield
     scheduler.shutdown()
 
-app = FastAPI(lifespan=lifespan)
 
+app = FastAPI(lifespan=lifespan,dependencies=[Depends(verify_api_key)])
 
 @app.get("/")
 def home():
