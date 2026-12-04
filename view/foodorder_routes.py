@@ -8,7 +8,7 @@ router=APIRouter(prefix="/foodorders",tags=["FoodOrder"])
 
 @router.get("/",response_model=list[FoodOrderResponse])
 def get_all(db:Session=Depends(get_db)):
-    return foodorders_controller.get_food_menu(db)
+    return foodorders_controller.get_foodorders(db)
 
 @router.post("/",response_model=FoodOrderResponse)
 def create_foodOrder(order:FoodOrderCreate,db:Session=Depends(get_db)):
@@ -16,4 +16,4 @@ def create_foodOrder(order:FoodOrderCreate,db:Session=Depends(get_db)):
 
 @router.put("/{order_id}",response_model=FoodOrderResponse)
 def update_foodorder(order_id:int,order:FoodOrderUpdate,db:Session=Depends(get_db)):
-    return foodorders_controller.update_order(db,order,order_id)
+    return foodorders_controller.update_order(db,order_id,order)

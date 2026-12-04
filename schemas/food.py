@@ -26,6 +26,7 @@ class FoodMenuResponse(BaseModel):
     food_price : Optional[Decimal] = None
     is_available :Optional[bool] = None
 
+
 class FoodOrderItemCreate(BaseModel):
     menu_id: int
     quantity: int
@@ -33,7 +34,6 @@ class FoodOrderItemCreate(BaseModel):
 
 class FoodOrderItemUpdate(BaseModel):
     menu_id: Optional[int] = None
-    unit_price:Optional[Decimal] =None
     quantity: Optional[int] = None
 
 
@@ -52,14 +52,15 @@ class FoodOrderCreate(BaseModel):
     meal_type: str
     order_time: datetime
     chef_charge: Decimal
-    items: list[FoodOrderItemResponse]
+    items: list[FoodOrderItemCreate]
+
 
 class FoodOrderUpdate(BaseModel):
     booking_id: Optional[int] = None
     meal_type: Optional[str] = None
     order_time: Optional[datetime] = None
-    chef_charge: Decimal
-    items: list[FoodOrderItemResponse]
+    chef_charge: Optional[Decimal] = None
+    items: Optional[list[FoodOrderItemCreate]] = None
 
 
 class FoodOrderResponse(BaseModel):
@@ -72,3 +73,5 @@ class FoodOrderResponse(BaseModel):
     chef_charge: Decimal
     total_amount: Decimal
     items: list[FoodOrderItemResponse]
+
+

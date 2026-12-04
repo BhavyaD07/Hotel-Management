@@ -3,7 +3,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from fastapi import Depends,HTTPException
 from model.database import get_db
 from model.models import Room,Booking
-from datetime import datetime,timedelta
+from datetime import datetime,timedelta,timezone
 from schemas.room import RoomCreate,RoomUpdate
 from utils import to_utc
 
@@ -75,8 +75,8 @@ def update(db:Session,room_id:int,room:RoomUpdate):
         db.rollback()
         raise HTTPException(status_code=500, detail=str(e))
 
-def check_room_availability(db: Session,check_in: datetime,check_out: datetime):
 
+def check_room_availability(db: Session,check_in:datetime,check_out: datetime):
     check_in = to_utc(check_in)
     check_out = to_utc(check_out)
 

@@ -101,7 +101,7 @@ def update_task(db: Session,housekeeping_id: int,task: HouseKeepingUpdate):
         db_task.employee_id = task.employee_id
         db_task.status = task.status
         db_task.cleaning_started_at = task.cleaning_started_at
-        db_task.cleaning_completed_at = task.cleaning_completed_at
+        db_task.cleaning_completed_at = task.cleaning_completed_at + timedelta(hours=1)
 
         db.commit()
         db.refresh(db_task)

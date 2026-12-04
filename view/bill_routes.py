@@ -12,4 +12,4 @@ def get_all_bills(db:Session=Depends(get_db)):
 
 @router.get("/{bill_id}")
 def get_bill(bill_id:int,db:Session=Depends(get_db)):
-    return bill_controller.get_bills(db,bill_id)
+    return bill_controller.get_bill(db,bill_id)
