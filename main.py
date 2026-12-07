@@ -13,6 +13,8 @@ from view import foodmenu_routes
 from view import foodorder_routes 
 from view import foororderitems_routes 
 from view import bill_routes 
+from view import auth_routes
+
 
 import os
 from fastapi.security import APIKeyHeader
@@ -51,6 +53,8 @@ app = FastAPI(lifespan=lifespan,dependencies=[Depends(verify_api_key)])
 def home():
     return {"Welcome to Customer API"}
 
+
+app.include_router(auth_routes.router)
 app.include_router(customer_routes.router)
 app.include_router(room_routes.router)
 app.include_router(booking_routes.router)
