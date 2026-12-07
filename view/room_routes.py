@@ -4,16 +4,19 @@ from sqlalchemy.orm import Session
 from model.database import get_db
 from controller import room_controller
 from datetime import datetime
+from model.models import User
+from auth import admin_user
 
 router = APIRouter(prefix="/rooms",tags=["Room"])
 
-@router.get("/",response_model=list[RoomResponse])
-def get_rooms(db:Session=Depends(get_db)):
+
+@router.get("/admin",response_model=list[RoomResponse])
+def get_rooms(db:Session=Depends(get_db),current_user: User = Depends(admin_user)):
     return room_controller.get_all(db)
 
-@router.post("/",response_model=RoomResponse)
-def create_room(room:RoomCreate,db:Session=Depends(get_db)):
-    return room_controller.create(db,room)
+@router.post("/admin", response_model=RoomResponse)
+def admin_create_room(room: RoomCreate,db: Session = Depends(get_db),current_user: User = Depends(admin_user)):
+    return room_controller.create(db, room)
 
 @router.put("/{room_id}",response_model=RoomResponse)
 def update_room(room_id:int,room:RoomUpdate,db:Session=Depends(get_db)):

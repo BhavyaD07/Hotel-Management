@@ -14,7 +14,7 @@ def register_user( db: Session,user_data):
     new_user = User(
         name=user_data.name,
         email=user_data.email,
-        hashed_password=hash_password(user_data.password),
+        hashed_password=hash_password(user_data.hash_password),
         role=user_data.role)
 
     db.add(new_user)
@@ -33,3 +33,5 @@ def login_user( db: Session,email: str, password: str):
     token = create_token({"sub": str(user.id)})
 
     return {"access_token": token,"token_type": "bearer"}
+
+

@@ -17,7 +17,7 @@ ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRY_MINUTES = 30
 
 password_hash = PasswordHash.recommended()
-oauth2_scheme = OAuth2PasswordBearer(tokenUrl="token")
+oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/login")
 
 
 def hash_password(password:str):
@@ -30,12 +30,10 @@ def create_token(data:dict):
     to_encode = data.copy()
     expire = datetime.now(timezone.utc)+timedelta(minutes=ACCESS_TOKEN_EXPIRY_MINUTES)
     to_encode.update({
-        "issued_at" : datetime.now(timezone.utc),
-        "exp" : expire
-    }
-    )
+        "iat" : datetime.now(timezone.utc),
+        "exp" : expire})
     return jwt.encode(
-        to_encode,SECRET_KEY,ALGORITHM
+        to_encode,SECRET_KEY,algorithm=ALGORITHM
     )
 
 def get_current_user(
@@ -46,18 +44,18 @@ def get_current_user(
         detail="Invalid or expired token",
         headers={"WWW-Authenticate": "Bearer"}) #Tells the client that Bearer authentication is required
     try:
-        playload = jwt.decode(
+        payload = jwt.decode(
             token,
-            ALGORITHM,
-            SECRET_KEY)
-        user_id = playload.get("sub")
+            SECRET_KEY,
+            algorithm=ALGORITHM)
+        user_id = payload.get("sub")
         if user_id is None:
             raise credentials_exception
         user_id = int(user_id)
     except InvalidTokenError:
         raise credentials_exception
     user = db.query(User).filter(User.id == user_id).first()
-    if not user :
+    if not user:
         raise credentials_exception
     return user
 def admin_user(current_user:User=Depends(get_current_user)):

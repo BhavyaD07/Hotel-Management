@@ -5,7 +5,7 @@ class UserRegister(BaseModel):
 
     name: str
     email: EmailStr
-    hash_password: str
+    password: str
     role:str
 
 class UserResponse(BaseModel):
