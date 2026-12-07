@@ -3,7 +3,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI,Depends,HTTPException
 from model.database import engine, Base
 from controller.scheduler_controller import delete_old_bookings
-
+from auth import get_current_user
 from view import customer_routes
 from view import room_routes
 from view import booking_routes
@@ -22,19 +22,19 @@ import secrets
 from fastapi import Security
 from dotenv import load_dotenv
 
-load_dotenv()
-API_KEY= os.getenv("API_KEY")
-api_key_header= APIKeyHeader(name="x-api-key",auto_error=False)
+# load_dotenv()
+# API_KEY= os.getenv("API_KEY")
+# api_key_header= APIKeyHeader(name="x-api-key",auto_error=False)
 
-def verify_api_key(api_key: str = Security(api_key_header)):
+# def verify_api_key(api_key: str = Security(api_key_header)):
 
-    if not api_key:
-        raise HTTPException(status_code=401,detail="api key is missing")
+#     if not api_key:
+#         raise HTTPException(status_code=401,detail="api key is missing")
 
-    if not secrets.compare_digest(api_key,API_KEY):
-        raise HTTPException(status_code=403,detail="invalid api key")
+#     if not secrets.compare_digest(api_key,API_KEY):
+#         raise HTTPException(status_code=403,detail="invalid api key")
 
-    return api_key
+#     return api_key
 
     
 scheduler = BackgroundScheduler()
@@ -47,7 +47,7 @@ async def lifespan(app: FastAPI):
     scheduler.shutdown()
 
 
-app = FastAPI(lifespan=lifespan,dependencies=[Depends(verify_api_key)])
+app = FastAPI(lifespan=lifespan)
 
 @app.get("/")
 def home():

@@ -3,8 +3,9 @@ from fastapi import APIRouter,Depends
 from schemas.customer import CustomerResponse,CustomerCreate,CustomerUpdate
 from model.database import get_db
 from controller import customer_controller
+from auth import get_current_user
 
-router = APIRouter(prefix="/customers", tags=["Customer"])
+router = APIRouter(prefix="/customers", tags=["Customer"],dependencies=[Depends(get_current_user)])
 
 @router.get("/", response_model=list[CustomerResponse])
 def get_customers(db: Session = Depends(get_db)):

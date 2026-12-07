@@ -3,8 +3,9 @@ from schemas.booking import BookingResponse,BookingCreate,BookingUpdate,CheckIn,
 from sqlalchemy.orm import Session
 from model.database import get_db
 from controller import booking_controller
+from auth import get_current_user
 
-router=APIRouter(prefix="/bookings",tags=["Booking"])
+router=APIRouter(prefix="/bookings",tags=["Booking"],dependencies=[Depends(get_current_user)])
 
 
 @router.get("/",response_model=list[BookingResponse])

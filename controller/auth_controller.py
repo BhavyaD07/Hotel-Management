@@ -14,7 +14,7 @@ def register_user( db: Session,user_data):
     new_user = User(
         name=user_data.name,
         email=user_data.email,
-        hashed_password=hash_password(user_data.hash_password),
+        hashed_password=hash_password(user_data.password),
         role=user_data.role)
 
     db.add(new_user)
