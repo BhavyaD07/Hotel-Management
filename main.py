@@ -8,7 +8,7 @@ from view import customer_routes
 from view import room_routes
 from view import booking_routes
 from view import employee_routes
-from view import housekeeping_routes 
+from view import housekeeping_routes
 from view import foodmenu_routes
 from view import foodorder_routes 
 from view import foororderitems_routes 
@@ -29,7 +29,7 @@ def verify_api_key(api_key: str = Security(api_key_header)):
     if not api_key:
         raise HTTPException(status_code=401,detail="api key is missing")
 
-    if not secrets.compare_digest(api_key, API_KEY):
+    if not secrets.compare_digest(api_key,API_KEY):
         raise HTTPException(status_code=403,detail="invalid api key")
 
     return api_key
