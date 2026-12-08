@@ -133,7 +133,7 @@ def update_order(db: Session,order_id: int,order: FoodOrderUpdate):
         db_order.order_time = to_utc( order.order_time).replace(tzinfo=None)
         db_order.chef_charge = order.chef_charge
         db_order.total_amount = food_total + order.chef_charge
-        print("db order", db_order)
+        print("db order",db_order)
 
         db.commit()
         db.refresh(db_order)

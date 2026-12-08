@@ -94,7 +94,7 @@ def update_booking(db: Session,booking_id: int,booking: BookingCreate):
         if check_in >= check_out:
             raise HTTPException(status_code=400, detail="Invalid dates")
 
-        existing_bookings = db.query(Booking).filter( Booking.room_id == booking.room_id,Booking.id==booking_id,Booking.status != "Cancelled").all()
+        existing_bookings = db.query(Booking).filter( Booking.room_id == booking.room_id,Booking.status != "Cancelled").all()
 
         for existing in existing_bookings:
 

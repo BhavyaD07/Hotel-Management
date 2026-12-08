@@ -32,8 +32,8 @@ class BookingResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: int
-    customer_id: int
-    room_id: int
+    customer_id: Optional[int] = None
+    room_id: Optional[int] = None
     employee_id : int
     check_in: datetime
     check_out: datetime

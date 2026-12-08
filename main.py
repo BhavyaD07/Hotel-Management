@@ -1,6 +1,6 @@
 from apscheduler.schedulers.background import BackgroundScheduler
 from contextlib import asynccontextmanager
-from fastapi import FastAPI,Depends,HTTPException
+from fastapi import FastAPI,Depends,HTTPException,Request
 from model.database import engine, Base
 from controller.scheduler_controller import delete_old_bookings
 from auth import get_current_user
@@ -14,6 +14,7 @@ from view import foodorder_routes
 from view import foororderitems_routes 
 from view import bill_routes 
 from view import auth_routes
+import time
 
 
 import os
@@ -48,6 +49,16 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(lifespan=lifespan)
+
+@app.middleware("http")
+async def add_process_time_header(request: Request, call_next):
+    start_time = time.perf_counter()
+    response = await call_next(request)
+    end_time = time.perf_counter()
+    process_time= end_time - start_time
+    response.headers["Process-time"]  = str(process_time)
+    return response
+
 
 @app.get("/")
 def home():

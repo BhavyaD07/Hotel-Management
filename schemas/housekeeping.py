@@ -26,9 +26,9 @@ class HouseKeepingResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: int
-    room_id: int
-    booking_id: Optional[int]
-    employee_id: Optional[int]
+    room_id: Optional[int] = None
+    booking_id: Optional[int] = None
+    employee_id: Optional[int] = None
     service_charge: Optional[Decimal]
     status: Optional[str]
     cleaning_started_at:Optional[datetime]

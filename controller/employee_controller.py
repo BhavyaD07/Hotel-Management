@@ -51,7 +51,7 @@ def partial_update_employee(db: Session,employee_id: int,employee: EmployeeUpdat
 
         update_data = employee.model_dump(exclude_unset=True)
         for key, value in update_data.items():
-            setattr(db_employee, key, value)
+            setattr(db_employee,key,value)
         db.commit()
         db.refresh(db_employee)
         return db_employee

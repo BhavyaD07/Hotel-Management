@@ -7,7 +7,7 @@ from model.database import get_db
 import os 
 import jwt
 from model.models import User
-from jwt.exceptions import (InvalidTokenError,ImmatureSignatureError,ExpiredSignatureError)
+from jwt.exceptions import (ImmatureSignatureError,ExpiredSignatureError)
 from datetime import datetime,timedelta,timezone
 from dotenv import load_dotenv
 load_dotenv()
@@ -34,8 +34,7 @@ def create_token(data:dict):
     to_encode.update({
         "iat" : datetime.now(timezone.utc),
         "exp" : expire})
-    return jwt.encode(
-        to_encode,SECRET_KEY,algorithm=ALGORITHM)
+    return jwt.encode(to_encode,SECRET_KEY,algorithm=ALGORITHM)
 
 
 def get_current_user(token: str = Depends(oauth2_scheme),db: Session = Depends(get_db)):

@@ -60,7 +60,7 @@ def update(db:Session,room_id:int,room:RoomUpdate):
         if room.room_type not in ["Single", "Double", "Deluxe", "Non Ac"]:
             raise HTTPException(status_code=400,detail="Invalid room type")
         
-        if room.statusnot in ["Available", "Occupied", "Maintenance", "Cleaning"]:
+        if room.status not in ["Available", "Occupied", "Maintenance", "Cleaning"]:
                 raise HTTPException(status_code=400,detail="Invalid room status")
         if room.room_price <= 0:
             raise HTTPException(status_code=400,detail="Room price must be greater than zero")
@@ -122,10 +122,6 @@ def partial_room(db: Session,room_id: int,room: RoomUpdate):
         if "room_number" in update_data:
             if update_data["room_number"] <= 0:
                 raise HTTPException(status_code=400,detail="Room number must be greater than zero")
-
-        existing_room = db.query(Room).filter(Room.room_number == update_data["room_number"],Room.id != room_id).first()
-        if existing_room:
-            raise HTTPException(status_code=400,detail="Room number already exists")
 
         if "room_type" in update_data:
             if update_data["room_type"] not in ["Single", "Double", "Deluxe", "Non Ac"]:
