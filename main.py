@@ -4,6 +4,7 @@ from fastapi import FastAPI,Depends,HTTPException,Request
 from model.database import engine, Base
 from controller.scheduler_controller import delete_old_bookings
 from auth import get_current_user
+
 from view import customer_routes
 from view import room_routes
 from view import booking_routes
@@ -15,15 +16,18 @@ from view import foororderitems_routes
 from view import bill_routes 
 from view import auth_routes
 import time
+from auth import SECRET_KEY
+from middleware import AuthMiddleware
+from auth import ALGORITHM
 
 
 import os
-from fastapi.security import APIKeyHeader
+#from fastapi.security import APIKeyHeader
 import secrets
 from fastapi import Security
 from dotenv import load_dotenv
 
-# load_dotenv()
+load_dotenv()
 # API_KEY= os.getenv("API_KEY")
 # api_key_header= APIKeyHeader(name="x-api-key",auto_error=False)
 
@@ -50,6 +54,11 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(lifespan=lifespan)
 
+app.add_middleware(
+    AuthMiddleware,
+    SECRET_KEY,
+    ALGORITHM,
+    public_paths=["/","/login","/register","/docs","/openapi.json"])
 @app.middleware("http")
 async def add_process_time_header(request: Request, call_next):
     start_time = time.perf_counter()
@@ -58,7 +67,6 @@ async def add_process_time_header(request: Request, call_next):
     process_time= end_time - start_time
     response.headers["Process-time"]  = str(process_time)
     return response
-
 
 @app.get("/")
 def home():
