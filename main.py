@@ -17,7 +17,7 @@ from view import bill_routes
 from view import auth_routes
 import time
 from auth import SECRET_KEY
-from middleware import AuthMiddleware
+from fastapi_auth_middlewares import JwtAuthMiddleware
 from auth import ALGORITHM
 
 
@@ -55,10 +55,14 @@ async def lifespan(app: FastAPI):
 app = FastAPI(lifespan=lifespan)
 
 app.add_middleware(
-    AuthMiddleware,
-    SECRET_KEY,
-    ALGORITHM,
-    public_paths=["/","/login","/register","/docs","/openapi.json"])
+    JwtAuthMiddleware,
+    secret_key=SECRET_KEY,
+    algorithms=["HS256"],
+    public_paths=[
+        "/login",
+        "/register",
+        "/docs",
+        "/openapi.json"])
 @app.middleware("http")
 async def add_process_time_header(request: Request, call_next):
     start_time = time.perf_counter()

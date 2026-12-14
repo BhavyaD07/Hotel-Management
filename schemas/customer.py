@@ -16,6 +16,6 @@ class CustomerResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: int
-    customer_name: str
+    customer_name: Optional[int] = None
     phone: str
     address: str

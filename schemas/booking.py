@@ -34,7 +34,7 @@ class BookingResponse(BaseModel):
     id: int
     customer_id: Optional[int] = None
     room_id: Optional[int] = None
-    employee_id : int
+    employee_id : Optional[int] = None
     check_in: datetime
     check_out: datetime
     status: str

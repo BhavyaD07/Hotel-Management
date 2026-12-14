@@ -41,8 +41,8 @@ class FoodOrderItemResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: int
-    order_id: int
-    menu_id: int
+    order_id: Optional[int] = None
+    menu_id: Optional[int] = None
     unit_price: Decimal
     quantity: int
 
@@ -67,7 +67,7 @@ class FoodOrderResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: int
-    booking_id: int
+    booking_id: Optional[int] = None
     meal_type: Optional[str] = None
     order_time: datetime
     chef_charge: Decimal
