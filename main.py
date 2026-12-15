@@ -144,8 +144,7 @@ def ask_hotel_ai(data: AIQuestion):
                     }
                 ),
                 config=config,
-                context=runtime_context
-            )
+                context=runtime_context )
         else:
 
             question = data.question.strip()

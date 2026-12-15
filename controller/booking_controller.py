@@ -169,7 +169,7 @@ def checkout_booking(db: Session,booking_id: int,data: CheckoutRequest):
         if not booking:
             raise HTTPException(status_code=404,detail="Booking not found")
 
-        if booking.status != "Checked In":
+        if booking.status != "check in":
             raise HTTPException(status_code=400,detail="Booking is not checked in")
 
         employee = db.query(Employee).filter(Employee.id == data.employee_id).first()
@@ -306,24 +306,44 @@ def partial_booking(db: Session,booking_id: int,booking: BookingUpdate):
         raise HTTPException(status_code=500, detail=str(e))
 
 
-def delete_booking(db: Session,booking_id: int):
+def delete_booking(db: Session, booking_id: int):
     try:
-        dele_booking = db.query(Booking).filter( Booking.id == booking_id).first()
+        booking = db.query(Booking).filter(
+            Booking.id == booking_id
+        ).first()
 
-        if not dele_booking:
-            raise HTTPException(status_code=404,detail="Booking not found")
+        if not booking:
+            raise HTTPException(
+                status_code=404,
+                detail="Booking not found"
+            )
 
-        if dele_booking.status == "Cancelled":
-            raise HTTPException(status_code=400,detail="Booking is already cancelled")
+        if booking.status == "Cancelled":
+            raise HTTPException(
+                status_code=400,
+                detail="Booking is already cancelled"
+            )
 
-        dele_booking.status = "Cancelled"
+        if booking.status == "Checked Out":
+            raise HTTPException(
+                status_code=400,
+                detail="Completed booking cannot be cancelled"
+            )
+
+        booking.status = "Cancelled"
 
         db.commit()
-        db.refresh(dele_booking)
+        db.refresh(booking)
 
-        return {"Booking cancelled successfully",}
+        return {
+            "message": "Booking cancelled successfully",
+            "booking_id": booking.id,
+            "status": booking.status
+        }
 
     except SQLAlchemyError as e:
         db.rollback()
-        raise HTTPException(status_code=500,detail=str(e))
-
+        raise HTTPException(
+            status_code=500,
+            detail=str(e)
+        )
