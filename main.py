@@ -69,7 +69,7 @@ app.add_middleware(
         "/register",
         "/docs",
         "/openapi.json",
-        "/ai/ask","/bills","/bookings"])
+        "/ai/ask","/bills"])
 @app.middleware("http")
 async def add_process_time_header(request: Request, call_next):
     start_time = time.perf_counter()
@@ -99,28 +99,36 @@ class AIQuestion(BaseModel):
     question: str
     user_type: str
     decision: str | None = None
+    thread_id: str | None = None
 from fastapi import HTTPException
+
 
 @app.post("/ai/ask")
 def ask_hotel_ai(data: AIQuestion):
 
     try:
-
         if data.user_type not in ["guest", "customer", "admin"]:
             raise HTTPException(
                 status_code=400,
                 detail="Invalid user type"
             )
 
+        if not data.thread_id:
+            raise HTTPException(
+                status_code=400,
+                detail="thread_id is required"
+            )
+
         runtime_context = HotelContext(
             user_type=data.user_type
         )
-        thread_id = "hotel-session-1"
+
         config = {
             "configurable": {
-                "thread_id":thread_id
+                "thread_id": data.thread_id
             }
         }
+
         if data.decision:
 
             if data.decision not in ["approve", "reject"]:
@@ -144,7 +152,9 @@ def ask_hotel_ai(data: AIQuestion):
                     }
                 ),
                 config=config,
-                context=runtime_context )
+                context=runtime_context
+            )
+
         else:
 
             question = data.question.strip()
@@ -154,7 +164,7 @@ def ask_hotel_ai(data: AIQuestion):
                     status_code=400,
                     detail="Question cannot be empty"
                 )
-            thread_id = "hotel-session-1"
+
             response = agent.invoke(
                 {
                     "messages": [
@@ -167,18 +177,21 @@ def ask_hotel_ai(data: AIQuestion):
                 config=config,
                 context=runtime_context
             )
+
         if response.get("__interrupt__"):
             return {
                 "status": "pending_approval",
                 "message": "Booking requires human approval.",
-                "thread_id":thread_id,
-                "approval_details": str(response["__interrupt__"])
+                "thread_id": data.thread_id,
+                "approval_details": str(
+                    response["__interrupt__"]
+                )
             }
 
         return {
             "status": "success",
             "answer": response["messages"][-1].content,
-            "thread_id": thread_id
+            "thread_id": data.thread_id
         }
 
     except HTTPException:
