@@ -16,7 +16,14 @@ def get_booking(db:Session):
         db.rollback()
         raise HTTPException(status_code=500, detail=str(e))
 
-
+def getby_id(db:Session,booking_id):
+    try:
+        booking=db.query(Booking).filter(Booking.id == booking_id).first()
+        if not booking:
+            raise HTTPException(status_code=404,detail="booking not found")
+        return booking
+    except SQLAlchemyError as e:
+        raise HTTPException(status_code=500,detail=str(e))
 def create_booking(db: Session,booking: BookingCreate):
 
     try:

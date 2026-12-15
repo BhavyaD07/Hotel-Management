@@ -12,7 +12,9 @@ router=APIRouter(prefix="/bookings",tags=["Booking"],dependencies=[Depends(get_c
 def get_all(db:Session=Depends(get_db)):
     return booking_controller.get_booking(db)
 
-
+@router.get("/{booking_id}",response_model = BookingResponse)
+def get_by_id(booking_id:int,db:Session=Depends(get_db)):
+    return booking_controller.getby_id(db,booking_id)
 @router.post("/",response_model=BookingResponse)
 def create_bookings(booking:BookingCreate,db:Session=Depends(get_db)):
     return booking_controller.create_booking(db,booking)

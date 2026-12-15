@@ -7,7 +7,9 @@ from model.database import get_db
 import os 
 import jwt
 from model.models import User
-from jwt.exceptions import (ImmatureSignatureError,ExpiredSignatureError)
+import jwt
+from jwt.exceptions import (ImmatureSignatureError, ExpiredSignatureError,InvalidSignatureError,InvalidTokenError)
+
 from datetime import datetime,timedelta,timezone
 from dotenv import load_dotenv
 load_dotenv()
@@ -55,10 +57,10 @@ def get_current_user(token: str = Depends(oauth2_scheme),db: Session = Depends(g
         user_id = int(user_id)
 
     except ImmatureSignatureError:
-        raise HTTPException(status_code=401,detail="Check server time.")
+         raise HTTPException(status_code=401,detail="Check server time.")
 
     except ExpiredSignatureError:
-        raise HTTPException(status_code=401,detail="Token has expired")
+         raise HTTPException(status_code=401,detail="Token has expired")
 
     except jwt.InvalidSignatureError:
             raise HTTPException(status_code=401,detail="Check SECRET_KEY.")

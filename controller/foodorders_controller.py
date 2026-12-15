@@ -22,7 +22,7 @@ def create_food_order(db: Session,order: FoodOrderCreate):
 
         if not booking:
             raise HTTPException(status_code=404,detail="Booking not found")
-        if booking.status != "Checked In":
+        if booking.status != "check in":
             raise HTTPException( status_code=400,detail="Booking is not active")
 
         if order.chef_charge < 0:
@@ -91,7 +91,7 @@ def update_order(db: Session,order_id: int,order: FoodOrderUpdate):
         if not booking:
             raise HTTPException(status_code=404,detail="Booking not found")
 
-        if booking.status != "Checked In":
+        if booking.status != "check in":
             raise HTTPException(status_code=400,detail="Booking is not active")
 
         if order.chef_charge < 0:

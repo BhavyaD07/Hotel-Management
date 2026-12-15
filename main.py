@@ -4,7 +4,9 @@ from fastapi import FastAPI,Depends,HTTPException,Request
 from model.database import engine, Base
 from controller.scheduler_controller import delete_old_bookings
 from auth import get_current_user
-
+from pydantic import BaseModel
+from schemas.room import RoomAvailabilityRequest
+from controller.room_controller import check_room_availability
 from view import customer_routes
 from view import room_routes
 from view import booking_routes
@@ -19,14 +21,19 @@ import time
 from auth import SECRET_KEY
 from fastapi_auth_middlewares import JwtAuthMiddleware
 from auth import ALGORITHM
-
-
+from ai.llm import model
+from sqlalchemy.orm import Session
+from model.database import get_db
+from langgraph.types import Command
 import os
 #from fastapi.security import APIKeyHeader
 import secrets
 from fastapi import Security
 from dotenv import load_dotenv
-
+from ai.ai_agent import agent
+from ai.context import HotelContext
+from ai.permissions import check_permission
+from typing import Literal
 load_dotenv()
 # API_KEY= os.getenv("API_KEY")
 # api_key_header= APIKeyHeader(name="x-api-key",auto_error=False)
@@ -51,7 +58,6 @@ async def lifespan(app: FastAPI):
     yield
     scheduler.shutdown()
 
-
 app = FastAPI(lifespan=lifespan)
 
 app.add_middleware(
@@ -62,7 +68,8 @@ app.add_middleware(
         "/login",
         "/register",
         "/docs",
-        "/openapi.json"])
+        "/openapi.json",
+        "/ai/ask","/bills","/bookings"])
 @app.middleware("http")
 async def add_process_time_header(request: Request, call_next):
     start_time = time.perf_counter()
@@ -87,3 +94,131 @@ app.include_router(foodmenu_routes.router)
 app.include_router(foodorder_routes.router)
 app.include_router(foororderitems_routes.router)
 app.include_router(bill_routes.router)
+
+class AIQuestion(BaseModel):
+    question: str
+    user_type: str
+    decision: str | None = None
+from fastapi import HTTPException
+
+@app.post("/ai/ask")
+def ask_hotel_ai(data: AIQuestion):
+
+    try:
+
+        if data.user_type not in ["guest", "customer", "admin"]:
+            raise HTTPException(
+                status_code=400,
+                detail="Invalid user type"
+            )
+
+        runtime_context = HotelContext(
+            user_type=data.user_type
+        )
+        thread_id = "hotel-session-1"
+        config = {
+            "configurable": {
+                "thread_id":thread_id
+            }
+        }
+        if data.decision:
+
+            if data.decision not in ["approve", "reject"]:
+                raise HTTPException(
+                    status_code=400,
+                    detail="Invalid approval decision"
+                )
+
+            if data.user_type != "admin":
+                raise HTTPException(
+                    status_code=403,
+                    detail="Only admins can approve bookings"
+                )
+
+            response = agent.invoke(
+                Command(
+                    resume={
+                        "decisions": [
+                            {"type": data.decision}
+                        ]
+                    }
+                ),
+                config=config,
+                context=runtime_context
+            )
+        else:
+
+            question = data.question.strip()
+
+            if not question:
+                raise HTTPException(
+                    status_code=400,
+                    detail="Question cannot be empty"
+                )
+            thread_id = "hotel-session-1"
+            response = agent.invoke(
+                {
+                    "messages": [
+                        {
+                            "role": "user",
+                            "content": question
+                        }
+                    ]
+                },
+                config=config,
+                context=runtime_context
+            )
+        if response.get("__interrupt__"):
+            return {
+                "status": "pending_approval",
+                "message": "Booking requires human approval.",
+                "thread_id":thread_id,
+                "approval_details": str(response["__interrupt__"])
+            }
+
+        return {
+            "status": "success",
+            "answer": response["messages"][-1].content,
+            "thread_id": thread_id
+        }
+
+    except HTTPException:
+        raise
+
+    except Exception as e:
+        raise HTTPException(
+            status_code=502,
+            detail=str(e)
+        )
+
+@app.post("/ai/rooms/availability")
+def ai_room_availability(data: RoomAvailabilityRequest,db: Session = Depends(get_db),user=Depends(get_current_user)):
+    try:
+        result = check_room_availability(db,data.check_in,data.check_out)
+
+        available_rooms = result["available_rooms"]
+        room_count = len(available_rooms)
+
+        prompt = f"""
+        You are a hotel management AI assistant.
+
+        Actual available room count: {room_count}
+
+        Available room details:
+        {available_rooms}
+
+        Tell the customer how many rooms are available.
+        Include room types and prices. """
+        response = model.invoke(prompt)
+
+        return {
+            "available_room_count": room_count,
+            "available_rooms": available_rooms,
+            "ai_answer": response.content }
+
+    except HTTPException:
+        raise
+
+    except Exception:
+        raise HTTPException(status_code=502,detail="Unable to retrieve room availability")
+
