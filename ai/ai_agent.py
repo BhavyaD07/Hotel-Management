@@ -1,4 +1,4 @@
-from ai.hotel_tools import check_room_availability_tool,hotel_information,get_customer_info_tool,view_bookings,food_menu_tool,create_booking_tool,get_my_bill,place_food_order,view_housekeeping_records,update_food_order_tool,cancel_booking_tool,view_all_bookings,create_customer_tool,view_all_customers,checkout_booking_tool
+from ai.hotel_tools import check_room_availability_tool,hotel_information,get_customer_info_tool,view_bookings,food_menu_tool,create_booking_tool,get_my_bill,place_food_order,view_housekeeping_records,update_food_order_tool,cancel_booking_tool,view_all_bookings,create_customer_tool,view_all_customers,checkout_booking_tool,generate_bill_tool
 from langchain.agents import create_agent
 from ai.context import HotelContext
 from ai.llm import model
@@ -9,8 +9,8 @@ tools = [
     hotel_information,
     get_customer_info_tool,create_customer_tool,view_all_customers,
     food_menu_tool,
-    view_all_bookings,view_bookings,create_booking_tool,checkout_booking_tool,cancel_booking_tool,
-    get_my_bill,
+    view_all_bookings,view_bookings,create_booking_tool,cancel_booking_tool,
+    get_my_bill,checkout_booking_tool,generate_bill_tool,
     place_food_order,view_housekeeping_records,update_food_order_tool
 ]
 
@@ -47,8 +47,19 @@ BOOKING CREATION:
 - Create the booking only after customer confirmation.
 - Never claim success without tool confirmation.
 
+
 BILL INFORMATION:
-- Use get_my_bill for bill details.
+
+- When a guest asks for their own bill, use get_my_bill.
+- When an admin asks for a bill using a booking ID, use generate_bill_tool.
+- Never use get_my_bill for admin bill retrieval by booking ID.
+- Always use actual booking ID provided by the user.
+- If the booking is already Checked Out, do not perform checkout again.
+- Instead, call generate_bill_tool to retrieve the existing bill.
+- If the bill is not found, clearly inform the admin.
+- Display bill ID, booking ID, room charge, food charge,service charge, chef charge, total amount, amount paid, and pending amount.
+- Never invent bill information.
+
 
 FOOD ORDER INSTRUCTIONS:
 
@@ -103,16 +114,23 @@ BOOKING CANCELLATION:
 - Do not use HumanInTheLoopMiddleware for cancellation.
 - Never claim cancellation succeeded unless the tool returns success.
 
+
 CHECKOUT INSTRUCTIONS:
 
 - Only admins can perform checkout.
 - Always retrieve booking details using view_bookings.
-- Verify booking status is check in.
-- Ask for booking ID if missing.
-- Ask for checkout date and time if missing.
+- Verify booking status before checkout.
+- If booking status is already Checked Out:
+- Do not call checkout_booking_tool.
+- Call generate_bill_tool using the booking ID.
+- Return the existing bill details.
+- If booking status is check in:
+- Ask for missing checkout date and time.
 - Ask for employee ID if missing.
 - Ask for service charge if missing.
 - Call checkout_booking_tool when all details are available.
+- Never perform checkout twice for the same booking.
+
 
 AFTER CHECKOUT:
 - Generate the bill automatically.

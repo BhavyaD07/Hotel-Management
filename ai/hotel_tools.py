@@ -40,7 +40,7 @@ def check_room_availability_tool(
     """Check available hotel rooms between check-in and check-out dates."""
 
     user_type = runtime.context.user_type
-    print("bill access user", user_type)
+    print("user", user_type)
     if user_type not in["customer", "admin","guest"]:
         return {"error": "Access denied"}
 
@@ -88,7 +88,7 @@ def food_menu_tool(runtime: ToolRuntime[HotelContext]):
     """Get all food items from hotel food menu."""
 
     user_type = runtime.context.user_type
-    print("bill access user", user_type)
+    print("user", user_type)
     if user_type not in["customer", "admin","guest"]:
         return {"error": "Access denied"}
     db = SessionLocal()
@@ -115,7 +115,7 @@ def view_bookings(booking_id: int,runtime: ToolRuntime[HotelContext]):
     """Fetch booking details using booking ID."""
 
     user_type = runtime.context.user_type
-    print("bill access user", user_type)
+    print("user", user_type)
     if user_type not in["customer", "admin"]:
         return {"error": "Access denied"}
 
@@ -261,8 +261,7 @@ def place_food_order(
     order_time: str,
     chef_charge: float,
     items: List[FoodOrderItemInput],
-    runtime: ToolRuntime[HotelContext]
-):
+    runtime: ToolRuntime[HotelContext]):
     """Place a food order for a checked-in customer."""
 
     user_type = runtime.context.user_type
@@ -279,9 +278,7 @@ def place_food_order(
         order_data = FoodOrderCreate(
             booking_id=booking_id,
             meal_type=meal_type,
-            order_time=datetime.strptime(
-                order_time, "%Y-%m-%d %H:%M"
-            ),
+            order_time=datetime.strptime(order_time, "%Y-%m-%d %H:%M" ),
             chef_charge=chef_charge,
             items=[
                 {
@@ -317,8 +314,7 @@ def place_food_order(
 def update_food_order_tool(
     order_id: int,
     items: List[FoodOrderItemInput],
-    runtime: ToolRuntime[HotelContext]
-):
+    runtime: ToolRuntime[HotelContext]):
     """Update food items in an existing food order."""
 
     user_type = runtime.context.user_type
@@ -356,10 +352,7 @@ def update_food_order_tool(
 
 
 @tool
-def cancel_booking_tool(
-    booking_id: int,
-    runtime: ToolRuntime[HotelContext]
-):
+def cancel_booking_tool(booking_id: int,runtime: ToolRuntime[HotelContext]):
     """Cancel an existing hotel booking after user confirmation."""
 
     print("CANCEL BOOKING TOOL CALLED")
@@ -432,8 +425,7 @@ def create_customer_tool(
     customer_name: str,
     phone: str,
     address: str,
-    runtime: ToolRuntime[HotelContext]
-):
+    runtime: ToolRuntime[HotelContext]):
     """Create a new hotel customer. Only admins can create customers."""
 
     if runtime.context.user_type != "admin":
@@ -500,68 +492,64 @@ def view_all_customers(runtime: ToolRuntime[HotelContext]):
         db.close()
 
 
-
-class CheckoutToolInput(BaseModel):
-    booking_id: int = Field(
-        description="The booking primary key ID. Always use booking_id, never id."
-    )
-
-    check_out: str = Field(
-        description="Checkout date and time in YYYY-MM-DD HH:MM format."
-    )
-
-    employee_id: int = Field(
-        description="Employee ID performing checkout."
-    )
-
-    service_charge: float = Field(
-        description="Service charge for checkout."
-    )
-
-
-@tool(args_schema=CheckoutToolInput)
+@tool
 def checkout_booking_tool(
     booking_id: int,
-    check_out: str,
+    checkout_time: str,
     employee_id: int,
     service_charge: float,
-    runtime: ToolRuntime[HotelContext]
-):
-    """
-    Checkout a hotel booking, generate the bill,
-    and automatically create a housekeeping task.
-
-    Always pass booking_id as the booking primary key.
-    """
+    runtime: ToolRuntime[HotelContext]):
+    """Checkout a booking, generate its bill, and create housekeeping task. Admin only."""
 
     if runtime.context.user_type != "admin":
-        return {"error": "Access denied. Admin only."}
+        return {"error": "Admin access only"}
 
     db = SessionLocal()
 
     try:
+  
         checkout_data = CheckoutRequest(
-            check_out=datetime.strptime(
-                check_out, "%Y-%m-%d %H:%M"
-            ),
+            check_out=datetime.fromisoformat(checkout_time),
             employee_id=employee_id,
             service_charge=service_charge
         )
 
-        result = checkout_booking(
-            db,
-            booking_id,
-            checkout_data
-        )
+        checkout_result = checkout_booking(
+            db=db,
+            booking_id=booking_id,
+            data=checkout_data)
+
+        bill = db.query(Bill).filter(Bill.booking_id == booking_id).first()
+
+        if not bill:
+            raise Exception("Checkout completed but bill not found")
 
         return {
             "status": "success",
-            "message": "Checkout completed successfully",
-            "booking_id": result["booking_id"],
-            "bill_id": result["bill_id"],
-            "housekeeping_id": result["housekeeping_id"],
-            "total_amount": result["total_amount"],
-            "room_status": result["room_status"]
+            "message": "Checkout completed and bill generated successfully",
+
+            "checkout": {
+                "booking_id": checkout_result["booking_id"],
+                "number_of_days": checkout_result["number_of_days"],
+                "room_price": str(checkout_result["room_price"]),
+                "room_charge": str(checkout_result["room_charge"]),
+                "employee": checkout_result["employee"],
+                "room_status": checkout_result["room_status"]
+            },
+
+            "bill": {
+                "bill_id": bill.id,
+                "booking_id": bill.booking_id,
+                "room_charge": str(bill.room_charge),
+                "food_charge": str(bill.food_charge),
+                "service_charge": str(bill.service_charge),
+                "chef_charge": str(bill.chef_charge),
+                "total_amount": str(bill.total_amount),
+                "amount_paid": str(bill.amount_paid),
+                "pending_amount": str(
+                    bill.total_amount - bill.amount_paid
+                )
+            }
         }
 
     except Exception as e:
@@ -571,21 +559,10 @@ def checkout_booking_tool(
     finally:
         db.close()
 
-
-
-from model.models import Bill, Payment
-from decimal import Decimal
-from sqlalchemy import select
-
-
-# 1. Generate / View bill
-
+from model.models import Bill
 @tool
-def generate_bill_tool(
-    booking_id: int,
-    runtime: ToolRuntime[HotelContext]
-):
-    """Retrieve bill for a booking. Admin only."""
+def generate_bill_tool(booking_id: int,runtime: ToolRuntime[HotelContext]):
+    """Retrieve the generated bill for a booking. Admin only."""
 
     if runtime.context.user_type != "admin":
         return {"error": "Admin access only"}
@@ -593,12 +570,14 @@ def generate_bill_tool(
     db = SessionLocal()
 
     try:
-        bill = db.query(Bill).filter(
-            Bill.booking_id == booking_id
-        ).first()
+        
+        bill = db.query(Bill).filter(Bill.booking_id == booking_id).first()
 
         if not bill:
-            return {"error": "Bill not found. Checkout first."}
+            return {
+                "status": "error",
+                "message": "Bill not found. Checkout first."
+            }
 
         return {
             "status": "success",
@@ -615,217 +594,8 @@ def generate_bill_tool(
             )
         }
 
-    finally:
-        db.close()
-
-
-# 2. Show unpaid bills
-
-@tool
-def pending_payments_tool(
-    runtime: ToolRuntime[HotelContext]
-):
-    """Show all unpaid bills. Admin only."""
-
-    if runtime.context.user_type != "admin":
-        return {"error": "Access denied"}
-
-    db = SessionLocal()
-
-    try:
-        bills = db.query(Bill).filter(
-            Bill.amount_paid < Bill.total_amount
-        ).all()
-
-        return {
-            "status": "success",
-            "total_pending_bills": len(bills),
-            "bills": [
-                {
-                    "bill_id": b.id,
-                    "booking_id": b.booking_id,
-                    "total_amount": str(b.total_amount),
-                    "amount_paid": str(b.amount_paid),
-                    "pending_amount": str(
-                        b.total_amount - b.amount_paid
-                    )
-                }
-                for b in bills
-            ]
-        }
-
-    finally:
-        db.close()
-
-
-# 3. Customer pending amount
-
-@tool
-def my_pending_amount_tool(
-    runtime: ToolRuntime[HotelContext]
-):
-    """Show logged-in customer's pending amount."""
-
-    if runtime.context.user_type != "customer":
-        return {"error": "Customer access only"}
-
-    customer_id = runtime.context.customer_id
-
-    if customer_id is None:
-        return {"error": "Customer ID not found"}
-
-    db = SessionLocal()
-
-    try:
-        from model.models import Booking
-
-        bills = (
-            db.query(Bill)
-            .join(Booking, Bill.booking_id == Booking.id)
-            .filter(
-                Booking.customer_id == customer_id,
-                Bill.amount_paid < Bill.total_amount
-            )
-            .all()
-        )
-
-        total = sum(
-            (
-                b.total_amount - b.amount_paid
-                for b in bills
-            ),
-            Decimal("0")
-        )
-
-        return {
-            "status": "success",
-            "customer_id": customer_id,
-            "total_pending_amount": str(total),
-            "bills": [
-                {
-                    "bill_id": b.id,
-                    "booking_id": b.booking_id,
-                    "pending_amount": str(
-                        b.total_amount - b.amount_paid
-                    )
-                }
-                for b in bills
-            ]
-        }
-
-    finally:
-        db.close()
-
-
-# 4. Record payment
-
-@tool
-def make_payment_tool(
-    bill_id: int,
-    amount: float,
-    runtime: ToolRuntime[HotelContext]
-):
-    """Record a verified payment. Admin only."""
-
-    if runtime.context.user_type != "admin":
-        return {"error": "Admin access only"}
-
-    db = SessionLocal()
-
-    try:
-        amount = Decimal(str(amount))
-
-        if amount <= 0:
-            return {"error": "Amount must be positive"}
-
-        bill = db.query(Bill).filter(
-            Bill.id == bill_id
-        ).with_for_update().first()
-
-        if not bill:
-            return {"error": "Bill not found"}
-
-        pending = bill.total_amount - bill.amount_paid
-
-        if amount > pending:
-            return {"error": "Amount exceeds pending balance"}
-
-        payment = Payment(
-            bill_id=bill_id,
-            amount=amount,
-            status="Success"
-        )
-
-        bill.amount_paid += amount
-
-        db.add(payment)
-        db.commit()
-        db.refresh(payment)
-
-        return {
-            "status": "success",
-            "message": "Payment recorded successfully",
-            "payment_id": payment.id,
-            "bill_id": bill_id,
-            "amount_paid": str(amount),
-            "total_paid": str(bill.amount_paid),
-            "pending_amount": str(
-                bill.total_amount - bill.amount_paid
-            )
-        }
-
     except Exception as e:
-        db.rollback()
         return {"error": str(e)}
-
-    finally:
-        db.close()
-
-
-# 5. Payment history
-
-@tool
-def payment_history_tool(
-    bill_id: int,
-    runtime: ToolRuntime[HotelContext]
-):
-    """Show payment history for a bill. Admin only."""
-
-    if runtime.context.user_type != "admin":
-        return {"error": "Access denied"}
-
-    db = SessionLocal()
-
-    try:
-        bill = db.query(Bill).filter(
-            Bill.id == bill_id
-        ).first()
-
-        if not bill:
-            return {"error": "Bill not found"}
-
-        payments = db.query(Payment).filter(
-            Payment.bill_id == bill_id
-        ).order_by(Payment.payment_date.desc()).all()
-
-        return {
-            "status": "success",
-            "bill_id": bill_id,
-            "total_amount": str(bill.total_amount),
-            "amount_paid": str(bill.amount_paid),
-            "pending_amount": str(
-                bill.total_amount - bill.amount_paid
-            ),
-            "payments": [
-                {
-                    "payment_id": p.id,
-                    "amount": str(p.amount),
-                    "payment_date": str(p.payment_date),
-                    "status": p.status
-                }
-                for p in payments
-            ]
-        }
 
     finally:
         db.close()

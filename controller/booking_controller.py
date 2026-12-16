@@ -162,90 +162,188 @@ def check_in_booking(db: Session,booking_id: int,booking: CheckIn):
         raise HTTPException(status_code=500, detail=str(e))
 
 
-def checkout_booking(db: Session,booking_id: int,data: CheckoutRequest):
+# 
+from datetime import datetime, timezone, timedelta
+from decimal import Decimal
+from math import ceil
+
+from sqlalchemy import func
+from sqlalchemy.orm import Session
+from sqlalchemy.exc import SQLAlchemyError
+from fastapi import HTTPException
+
+
+def checkout_booking(
+    db: Session,
+    booking_id: int,
+    data: CheckoutRequest
+):
     try:
-        booking = ( db.query(Booking).filter(Booking.id == booking_id).with_for_update().first())
+        booking = (
+            db.query(Booking)
+            .filter(Booking.id == booking_id)
+            .with_for_update()
+            .first()
+        )
 
         if not booking:
-            raise HTTPException(status_code=404,detail="Booking not found")
+            raise HTTPException(
+                status_code=404,
+                detail="Booking not found"
+            )
 
-        if booking.status != "check in":
-            raise HTTPException(status_code=400,detail="Booking is not checked in")
+        if booking.status != "Checked In":
+            raise HTTPException(
+                status_code=400,
+                detail="Booking is not checked in"
+            )
 
-        employee = db.query(Employee).filter(Employee.id == data.employee_id).first()
-        existing_bill = db.query(Bill).filter(Bill.booking_id==booking.booking_id).first()
-        if existing_bill:
-            raise HTTPException(status_code=404,detail="Bill already Generated")
+        employee = db.query(Employee).filter(
+            Employee.id == data.employee_id
+        ).first()
 
         if not employee:
-            raise HTTPException(status_code=404,detail="Employee not found" )
+            raise HTTPException(
+                status_code=404,
+                detail="Employee not found"
+            )
+
+  
+        existing_bill = db.query(Bill).filter(
+            Bill.booking_id == booking.id
+        ).first()
+
+        if existing_bill:
+            raise HTTPException(
+                status_code=400,
+                detail="Bill already generated"
+            )
 
         check_in = to_utc(booking.check_in)
         check_out = to_utc(data.check_out)
 
         if check_out <= check_in:
-            raise HTTPException(status_code=400,detail="Invalid checkout time")
+            raise HTTPException(
+                status_code=400,
+                detail="Invalid checkout time"
+            )
+        duration = check_out - check_in
 
-        duration = check_out - check_in 
+        days = max(
+            1,
+            ceil(duration.total_seconds() / 86400)
+        )
 
-        days = max(1,ceil(duration.total_seconds() / 86400))
+        room_charge = Decimal(str(
+            booking.room.room_price
+        )) * days
 
-        room_charge = booking.room.room_price * days
+        # Calculate food charges
+        food_charge = db.query(
+            func.sum(FoodOrder.total_amount)
+        ).filter(
+            FoodOrder.booking_id == booking_id
+        ).scalar() or Decimal("0.00")
+
+        chef_charge = db.query(
+            func.sum(FoodOrder.chef_charge)
+        ).filter(
+            FoodOrder.booking_id == booking_id
+        ).scalar() or Decimal("0.00")
+
+        service_charge = Decimal(
+            str(data.service_charge or 0)
+        )
+
+        food_charge = Decimal(str(food_charge))
+        chef_charge = Decimal(str(chef_charge))
+
+        amount_paid = Decimal("0.00")
+
+        total_amount = (
+            room_charge +
+            food_charge +
+            chef_charge +
+            service_charge
+        )
 
         booking.check_out = check_out.replace(tzinfo=None)
         booking.status = "Checked Out"
         booking.employee_id = employee.id
-
         cleaning_started = datetime.now(timezone.utc)
+        cleaning_completed = (
+            cleaning_started + timedelta(hours=1)
+        )
 
         housekeeping = HouseKeeping(
             room_id=booking.room_id,
             booking_id=booking.id,
             employee_id=employee.id,
-            service_charge=data.service_charge,
+            service_charge=service_charge,
             status="In Progress",
-            cleaning_started_at=cleaning_started.replace(tzinfo=None),
-            cleaning_completed_at= cleaning_started+timedelta(hours=1))
+            cleaning_started_at=cleaning_started.replace(
+                tzinfo=None
+            ),
+            cleaning_completed_at=cleaning_completed.replace(
+                tzinfo=None
+            )
+        )
 
         booking.room.status = "Cleaning"
 
-        food_charge = db.query(func.sum(FoodOrder.total_amount)).filter(FoodOrder.booking_id == booking_id).scalar() or Decimal("0.00")
-        room_charge = Decimal(str(room_charge or 0))
-        service_charge = Decimal(str(data.service_charge or 0))
-        chef_charge = db.query(func.sum(FoodOrder.chef_charge)).filter(FoodOrder.booking_id == booking_id).scalar() or Decimal("0.00")
-        if chef_charge is None:
-            chef_charge = Decimal("0.00")
-        amount_paid = Decimal("0.00")
-        total_amount= (room_charge + food_charge + service_charge + chef_charge)
+        # Generate bill
         bill = Bill(
-            booking_id= booking.id,
-            food_charge = food_charge,
+            booking_id=booking.id,
             room_charge=room_charge,
+            food_charge=food_charge,
             chef_charge=chef_charge,
-            service_charge = service_charge,
-            amount_paid= amount_paid,
-            total_amount = total_amount)
-        db.add(bill)
+            service_charge=service_charge,
+            amount_paid=amount_paid,
+            total_amount=total_amount
+        )
 
+        # Save everything in one transaction
+        db.add(bill)
         db.add(housekeeping)
+
         db.commit()
+
+        db.refresh(bill)
         db.refresh(housekeeping)
 
         return {
+            "status": "success",
             "booking_id": booking.id,
             "number_of_days": days,
-            "room_price": booking.room.room_price,
-            "room_charge": room_charge,
+            "room_price": str(booking.room.room_price),
+            "room_charge": str(room_charge),
             "employee": employee.employee_name,
-            "service_charge": data.service_charge,
+            "bill_id": bill.id,
+            "housekeeping_id": housekeeping.id,
+            "food_charge": str(food_charge),
+            "chef_charge": str(chef_charge),
+            "service_charge": str(service_charge),
+            "total_amount": str(total_amount),
+            "amount_paid": str(amount_paid),
+            "pending_amount": str(total_amount - amount_paid),
             "room_status": "Cleaning",
-            "cleaning_started_at": cleaning_started,
-            "cleaning_end": cleaning_started+timedelta(hours=1),
-            "message": "Housekeeping task created"
+            "message": "Checkout completed and bill generated successfully"
         }
+
+    except HTTPException:
+        db.rollback()
+        raise
+
     except SQLAlchemyError as e:
         db.rollback()
-        raise HTTPException(status_code=500,detail=str(e))
+        raise HTTPException(
+            status_code=500,
+            detail=str(e)
+        )
+
+    except Exception:
+        db.rollback()
+        raise
 
 
 def partial_booking(db: Session,booking_id: int,booking: BookingUpdate):
@@ -347,3 +445,5 @@ def delete_booking(db: Session, booking_id: int):
             status_code=500,
             detail=str(e)
         )
+
+    
