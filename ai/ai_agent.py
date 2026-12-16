@@ -147,19 +147,50 @@ GENERAL RULES:
 - Ask only for necessary missing information.
 - Always answer using actual tool results.
 """
+from pathlib import Path
+import sys
+from langchain_mcp_adapters.client import MultiServerMCPClient
+async def create_hotel_agent():
 
-agent = create_agent(
-    model=model,
-    tools=tools,
-    system_prompt=system_prompt,
-    context_schema=HotelContext,
-    middleware=[
-        HumanInTheLoopMiddleware(
-            interrupt_on={
-                "create_booking_tool": {
-                    "allowed_decisions": ["approve", "reject"]
+    BASE_DIR = Path(__file__).resolve().parent.parent
+
+    mcp_client = MultiServerMCPClient({
+        "hotel": {
+            "transport": "stdio",
+            "command": sys.executable,
+            "args": [
+                "-u",
+                str(BASE_DIR / "mcp_server.py")
+            ],
+            "cwd": str(BASE_DIR)
+        }
+    })
+    mcp_tools = await mcp_client.get_tools()
+
+    print("MCP tools loaded:")
+    for tool in mcp_tools:
+        print(tool.name)
+
+    all_tools = tools + mcp_tools
+
+    agent = create_agent(
+        model=model,
+        tools=all_tools,
+        system_prompt=system_prompt,
+        context_schema=HotelContext,
+        middleware=[
+            HumanInTheLoopMiddleware(
+                interrupt_on={
+                    "create_booking_tool": {
+                        "allowed_decisions": ["approve", "reject"]
+                    }
                 }
-            }
-        )
-    ],
-    checkpointer=InMemorySaver())
+            )
+        ],
+        checkpointer=InMemorySaver()
+    )
+    return agent
+
+
+
+

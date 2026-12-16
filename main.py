@@ -30,7 +30,7 @@ import os
 import secrets
 from fastapi import Security
 from dotenv import load_dotenv
-from ai.ai_agent import agent
+from ai.ai_agent import create_hotel_agent
 from ai.context import HotelContext
 from ai.permissions import check_permission
 from typing import Literal
@@ -55,6 +55,7 @@ scheduler.add_job(delete_old_bookings,"interval",hours=1,id="delete_old_bookings
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     scheduler.start()
+    app.state.hotel_agent = await create_hotel_agent()
     yield
     scheduler.shutdown()
 
@@ -102,48 +103,35 @@ class AIQuestion(BaseModel):
     thread_id: str | None = None
 from fastapi import HTTPException
 
+hotel_agent = create_hotel_agent
 
 @app.post("/ai/ask")
-def ask_hotel_ai(data: AIQuestion):
+async def ask_hotel_ai(data: AIQuestion):
 
     try:
+        hotel_agent = app.state.hotel_agent
         if data.user_type not in ["guest", "customer", "admin"]:
-            raise HTTPException(
-                status_code=400,
-                detail="Invalid user type"
-            )
+            raise HTTPException(status_code=400,detail="Invalid user type" )
 
         if not data.thread_id:
-            raise HTTPException(
-                status_code=400,
-                detail="thread_id is required"
-            )
+            raise HTTPException(status_code=400,detail="thread_id is required")
 
-        runtime_context = HotelContext(
-            user_type=data.user_type
-        )
+        runtime_context = HotelContext(user_type=data.user_type)
 
         config = {
             "configurable": {
                 "thread_id": data.thread_id
-            }
-        }
+            }}
 
         if data.decision:
 
             if data.decision not in ["approve", "reject"]:
-                raise HTTPException(
-                    status_code=400,
-                    detail="Invalid approval decision"
-                )
+                raise HTTPException(status_code=400,detail="Invalid approval decision")
 
             if data.user_type != "admin":
-                raise HTTPException(
-                    status_code=403,
-                    detail="Only admins can approve bookings"
-                )
+                raise HTTPException(status_code=403, detail="Only admins can approve bookings" )
 
-            response = agent.invoke(
+            response = await hotel_agent.ainvoke(
                 Command(
                     resume={
                         "decisions": [
@@ -152,20 +140,12 @@ def ask_hotel_ai(data: AIQuestion):
                     }
                 ),
                 config=config,
-                context=runtime_context
-            )
-
+                context=runtime_context)
         else:
-
             question = data.question.strip()
-
             if not question:
-                raise HTTPException(
-                    status_code=400,
-                    detail="Question cannot be empty"
-                )
-
-            response = agent.invoke(
+                raise HTTPException(status_code=400,detail="Question cannot be empty")
+            response = await hotel_agent.ainvoke(
                 {
                     "messages": [
                         {
@@ -194,14 +174,9 @@ def ask_hotel_ai(data: AIQuestion):
             "thread_id": data.thread_id
         }
 
-    except HTTPException:
-        raise
 
     except Exception as e:
-        raise HTTPException(
-            status_code=502,
-            detail=str(e)
-        )
+        raise HTTPException(status_code=502,detail=str(e) )
 
 @app.post("/ai/rooms/availability")
 def ai_room_availability(data: RoomAvailabilityRequest,db: Session = Depends(get_db),user=Depends(get_current_user)):

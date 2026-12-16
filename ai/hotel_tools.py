@@ -63,7 +63,7 @@ def check_room_availability_tool(
 @tool
 def get_customer_info_tool(customer_id: int, runtime: ToolRuntime[HotelContext]):
     """Get customer information using customer ID."""
-
+    
     user_type = runtime.context.user_type
     print("user", user_type)
     if user_type not in["customer", "admin"]:
@@ -511,13 +511,9 @@ def checkout_booking_tool(
         checkout_data = CheckoutRequest(
             check_out=datetime.fromisoformat(checkout_time),
             employee_id=employee_id,
-            service_charge=service_charge
-        )
+            service_charge=service_charge)
 
-        checkout_result = checkout_booking(
-            db=db,
-            booking_id=booking_id,
-            data=checkout_data)
+        checkout_result = checkout_booking( db=db,booking_id=booking_id,data=checkout_data)
 
         bill = db.query(Bill).filter(Bill.booking_id == booking_id).first()
 
