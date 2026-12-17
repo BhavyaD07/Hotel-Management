@@ -54,13 +54,16 @@ scheduler.add_job(delete_old_bookings,"interval",hours=1,id="delete_old_bookings
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+
     scheduler.start()
-    app.state.hotel_agent = await create_hotel_agent()
+    app.state.hotel_agents = {}
+    for role in ["guest", "customer", "admin"]:
+        app.state.hotel_agents[role] = await create_hotel_agent(role)
     yield
     scheduler.shutdown()
 
 app = FastAPI(lifespan=lifespan)
-
+hotel_agent = create_hotel_agent
 app.add_middleware(
     JwtAuthMiddleware,
     secret_key=SECRET_KEY,
@@ -97,39 +100,36 @@ app.include_router(foororderitems_routes.router)
 app.include_router(bill_routes.router)
 
 class AIQuestion(BaseModel):
-    question: str
-    user_type: str
+    question: str = ""
+    user_type: Literal["guest", "customer", "admin"]
     decision: str | None = None
-    thread_id: str | None = None
+    thread_id: str
 from fastapi import HTTPException
 
-hotel_agent = create_hotel_agent
+
 
 @app.post("/ai/ask")
 async def ask_hotel_ai(data: AIQuestion):
-
     try:
-        hotel_agent = app.state.hotel_agent
-        if data.user_type not in ["guest", "customer", "admin"]:
-            raise HTTPException(status_code=400,detail="Invalid user type" )
-
+        user_role = data.user_type
+        if user_role not in ["guest", "customer", "admin"]:
+            raise HTTPException(status_code=403,detail="Invalid user role")
+        hotel_agent = app.state.hotel_agents[user_role]
+        runtime_context = HotelContext(user_type=user_role)
         if not data.thread_id:
-            raise HTTPException(status_code=400,detail="thread_id is required")
-
-        runtime_context = HotelContext(user_type=data.user_type)
-
+            raise HTTPException(status_code=400,detail="thread_id is required" )
+        runtime_context = HotelContext(user_type=user_role )
         config = {
             "configurable": {
                 "thread_id": data.thread_id
-            }}
-
+            }
+        }
         if data.decision:
 
             if data.decision not in ["approve", "reject"]:
                 raise HTTPException(status_code=400,detail="Invalid approval decision")
-
-            if data.user_type != "admin":
-                raise HTTPException(status_code=403, detail="Only admins can approve bookings" )
+            if user_role != "admin":
+                raise HTTPException(status_code=403,detail="Only admins can approve bookings")
 
             response = await hotel_agent.ainvoke(
                 Command(
@@ -140,11 +140,18 @@ async def ask_hotel_ai(data: AIQuestion):
                     }
                 ),
                 config=config,
-                context=runtime_context)
+                context=runtime_context
+            )
+
         else:
             question = data.question.strip()
+
             if not question:
-                raise HTTPException(status_code=400,detail="Question cannot be empty")
+                raise HTTPException(
+                    status_code=400,
+                    detail="Question cannot be empty"
+                )
+
             response = await hotel_agent.ainvoke(
                 {
                     "messages": [
@@ -157,8 +164,8 @@ async def ask_hotel_ai(data: AIQuestion):
                 config=config,
                 context=runtime_context
             )
-
         if response.get("__interrupt__"):
+
             return {
                 "status": "pending_approval",
                 "message": "Booking requires human approval.",
@@ -167,16 +174,14 @@ async def ask_hotel_ai(data: AIQuestion):
                     response["__interrupt__"]
                 )
             }
-
         return {
             "status": "success",
             "answer": response["messages"][-1].content,
             "thread_id": data.thread_id
         }
 
-
     except Exception as e:
-        raise HTTPException(status_code=502,detail=str(e) )
+        raise HTTPException( status_code=502,detail="str(e)")
 
 @app.post("/ai/rooms/availability")
 def ai_room_availability(data: RoomAvailabilityRequest,db: Session = Depends(get_db),user=Depends(get_current_user)):

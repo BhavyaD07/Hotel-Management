@@ -60,5 +60,4 @@ def delete(db:Session,customer_id):
         return {"customer deleted"}
     except SQLAlchemyError as e:
         db.rollback()
-        raise HTTPException(status_code=500, detail=str(e))
-
+        raise HTTPException(status_code=500, detail=str(e)) 

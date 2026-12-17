@@ -18,16 +18,20 @@ from typing import List
 import logging
 logging.basicConfig(level=logging.INFO)
 logging.info("MCP Server started")
+from ai.mcp_permissions import check_permission
 
 mcp = FastMCP("Hotel Management MCP Server")
 
+def authorize_tool(user_role:str,tool_name:str):
+    if not check_permission(user_role,tool_name):
+        return{"error": "Access Denied"}
 
 @mcp.tool()
 def hotel_information():
     """Get general information about hotel services, facilities, check-in and check-out policies."""
     return {
         "check_in": "12 PM",
-        "check_out": "11 AM",
+        "check_out": "11  AM",
         "services": [
             "Room service",
             "Restaurant",
@@ -35,7 +39,7 @@ def hotel_information():
         ]
     }
 @mcp.tool()
-def check_room_availability_mcp(check_in: str, check_out: str):
+def check_room_availability_tool(check_in: str, check_out: str):
     """Check available hotel rooms between dates."""
 
     db = SessionLocal()

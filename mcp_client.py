@@ -1,6 +1,5 @@
 
 import asyncio
-import sys
 from pathlib import Path
 
 from mcp import ClientSession, StdioServerParameters
@@ -41,7 +40,7 @@ async def main():
 
             hotel_information_result = await session.call_tool("hotel_information",arguments={})
             food_menu_result = await session.call_tool("food_menu_tool",arguments={})
-            check_available_rooms_result = await session.call_tool("check_room_availability_mcp",arguments={})
+            check_available_rooms_result = await session.call_tool("check_room_availability_tool",arguments={})
             get_customer_info_result = await session.call_tool("get_customer_info_tool",arguments={})
             view_all_customers_result = await session.call_tool("view_all_customers",arguments={})
             create_customer_result = await session.call_tool("create_customer_tool",arguments={})
