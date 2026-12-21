@@ -58,6 +58,7 @@ def check_room_availability_tool(check_in: str, check_out: str):
     finally:
         db.close()
 
+
 @mcp.tool()
 def get_customer_info_tool(customer_id: int):
     """Get customer information using customer ID."""
@@ -108,16 +109,12 @@ def view_all_customers():
 @mcp.tool()
 def create_customer_tool(customer_name: str,phone: str,address: str):
     """Create a new hotel customer. Only admins can create customers."""
-
     db = SessionLocal()
-
     try:
         customer_data = CustomerCreate(
             customer_name=customer_name,
             phone=phone,
-            address=address
-        )
-
+            address=address)
         result = create_customer(db, customer_data)
 
         return {
@@ -275,7 +272,6 @@ def checkout_booking_tool(
                 "employee": checkout_result["employee"],
                 "room_status": checkout_result["room_status"]
             },
-
             "bill": {
                 "bill_id": bill.id,
                 "booking_id": bill.booking_id,
@@ -290,7 +286,6 @@ def checkout_booking_tool(
                 )
             }
         }
-
     except Exception as e:
         db.rollback()
         return {"error": str(e)}
@@ -498,8 +493,6 @@ def get_my_bill(bill_id: int):
 
     finally:
         db.close()
-
-
 
 
 if __name__ == "__main__":

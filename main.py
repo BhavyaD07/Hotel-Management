@@ -34,6 +34,11 @@ from ai.ai_agent import create_hotel_agent
 from ai.context import HotelContext
 from ai.permissions import check_permission
 from typing import Literal
+from ai_sql_service import generate_sql, get_database_schema
+from pydantic import BaseModel
+
+class AIReportRequest(BaseModel):
+    question: str
 load_dotenv()
 # API_KEY= os.getenv("API_KEY")
 # api_key_header= APIKeyHeader(name="x-api-key",auto_error=False)
@@ -73,7 +78,7 @@ app.add_middleware(
         "/register",
         "/docs",
         "/openapi.json",
-        "/ai/ask","/bills"])
+        "/ai/ask","/ai-reports/generate"])
 @app.middleware("http")
 async def add_process_time_header(request: Request, call_next):
     start_time = time.perf_counter()
@@ -213,4 +218,31 @@ def ai_room_availability(data: RoomAvailabilityRequest,db: Session = Depends(get
 
     except Exception:
         raise HTTPException(status_code=502,detail="Unable to retrieve room availability")
+
+from ai_sql_service import (generate_sql,get_database_schema,execute_report_sql)
+
+@app.post("/ai-reports/generate")
+def generate_ai_report(request: AIReportRequest):
+
+    question = request.question.strip()
+    if not question:
+        raise HTTPException(
+            status_code=400,detail="Please enter question.")
+
+    try:
+        schema = get_database_schema()
+        sql = generate_sql(question=question,schema=schema)
+
+        report_data = execute_report_sql(sql)
+        return {
+            "success": True,
+        "question": question,
+        "generated_sql": sql,
+        "columns": report_data["columns"],
+        "rows": report_data["rows"],
+        "total_returned": report_data["total_returned"]
+}
+
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"AI report generation failed: {str(e)}" )
 

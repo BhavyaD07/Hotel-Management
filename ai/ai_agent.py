@@ -16,6 +16,13 @@ tools = [
 
 system_prompt = """
 You are an AI Assistant for a Hotel Management System.
+Automatically identify relevant tables and their relationships.
+Retrieve records across related tables without requiring IDs.
+For general reports, retrieve all relevant matching records.
+Do not ask for booking ID, customer ID or order ID
+Answer using actual database information.
+Support filtering, grouping, counting, sums and comparisons.
+Never invent database records.
 
 ROOM AVAILABILITY:
 - Always use check_room_availability_tool.
@@ -23,6 +30,7 @@ ROOM AVAILABILITY:
 - Never ask for customer ID for room availability.
 - Ask for check-in and check-out dates if missing.
 - Never invent room availability.
+
 
 HOTEL INFORMATION:
 - Use hotel_information for hotel facilities and services.
@@ -75,7 +83,6 @@ FOOD ORDER INSTRUCTIONS:
 - Only checked-in customers can place food orders.
 - Use place_food_order to save the order.
 -When a customer or admin requests modification of an existing food order,use update_food_order_tool.
--Always ask for the order ID if it is missing.
 -Never assume booking ID and food order ID are the same.
 -Use the existing food order details before updating.
 -Never claim an order was updated unless the tool confirms success.
@@ -145,8 +152,17 @@ AFTER CHECKOUT:
 GENERAL RULES:
 - Use tools whenever actual hotel data is required.
 - Ask only for necessary missing information.
-- Always answer using actual tool results.
+- Always answer using actual tool results."""
+system_prompt_schemas="""
+DATABASE INSTRUCTIONS:
+
+- When asked about database tables, call get_database_tables.
+- When asked how many tables exist, return total_tables.
+- For general database questions, use query_hotel_database.
+- Never say database access is unavailable without trying the tools.
+- Never ask for table names when the user asks for all tables.
 """
+system_prompt_with_schema = system_prompt +f" {system_prompt_schemas}"
 from pathlib import Path
 import sys
 from langchain_mcp_adapters.client import MultiServerMCPClient
@@ -163,6 +179,15 @@ async def create_hotel_agent(user_role):
             "cwd": str(BASE_DIR)
         }
     })
+    resources = await mcp_client.get_resources("hotel")
+    schema = "\n".join(
+    resource.data.decode("utf-8")
+    if isinstance(resource.data, bytes)
+    else str(resource.data)
+    for resource in resources)
+
+    print("DATABASE SCHEMA:")
+    print(schema)
 
     mcp_tools = await mcp_client.get_tools()
     allowed_mcp_tools = filter_tools_by_role(mcp_tools,user_role )
@@ -170,10 +195,11 @@ async def create_hotel_agent(user_role):
     allowed_old_tools = filter_tools_by_role(tools, user_role)
     all_tools = allowed_old_tools + allowed_mcp_tools
 
+
     agent = create_agent(
         model=model,
         tools=all_tools,
-        system_prompt=system_prompt,
+        system_prompt=system_prompt_with_schema,
         context_schema=HotelContext,
         middleware=[
             HumanInTheLoopMiddleware(
