@@ -9,6 +9,7 @@ from schemas.employee import EmployeeCreate,EmployeeUpdate
 def get_employees(db: Session):
     try:
         return db.query(Employee).all()
+    
     except SQLAlchemyError as e:
         raise HTTPException(status_code=500, detail=str(e))
 

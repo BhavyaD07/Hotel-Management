@@ -250,7 +250,6 @@ from reporter import run_report
 class AIReportRequest(BaseModel):
     question: str
 
-
 @app.post("/ai-reporter")
 def ai_reporter(data: AIReportRequest):
 

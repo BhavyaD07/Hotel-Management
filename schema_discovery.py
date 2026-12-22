@@ -4,7 +4,6 @@ from dbconnect import get_database_engine
 
 def discover_database_schema():
     engine = get_database_engine()
-
     inspector = inspect(engine)
 
     schema_result = {
@@ -81,7 +80,6 @@ def format_schema_for_ai(schema_data):
             f"{relationship['from_table']}."f"{relationship['from_columns']} "
             f"references "
             f"{relationship['to_table']}."
-            f"{relationship['to_columns']}"
-        )
+            f"{relationship['to_columns']}")
 
     return "\n".join(output)

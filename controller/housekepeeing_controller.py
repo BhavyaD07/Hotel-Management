@@ -8,10 +8,12 @@ from datetime import timezone,timedelta,datetime
 
 def get_housekeeping(db:Session):
     try:
+        print("fetching records")
         housekeeping = db.query(HouseKeeping).all()
         if not housekeeping:
             raise HTTPException(status_code=404,detail=" housekeeping record not found")
         return housekeeping
+        print("housekeeping")
     except SQLAlchemyError as e:
         raise HTTPException(status_code=500, detail=str(e))
 
