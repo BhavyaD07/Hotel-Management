@@ -5,7 +5,7 @@ catalog_path = Path(__file__).resolve().parent/"catalog.yaml"
 
 def load_catalog():
     if not catalog_path.exists():
-        raise FileNotFoundError("catalog.py file not found")
+        raise FileNotFoundError("catalog.yaml file not found")
     
     with open(catalog_path,"r",encoding="utf-8") as file:
         catalog = yaml.safe_load(file) or {}
@@ -21,23 +21,22 @@ def validate_catalog(catalog):
     catalog.setdefault("relationships", [])
     catalog.setdefault("glossary", [])
     catalog.setdefault("exclude_tables", [])
+    
 
     if not isinstance(catalog["tables"], dict):
-        raise ValueError("Catalog tables must be a dictionary.")
+        raise ValueError("catalog tables must be a dictionary.")
 
     if not isinstance(catalog["relationships"], list):
-        raise ValueError("Relationships must be a list.")
+        raise ValueError("relationships must be a list.")
 
     if not isinstance(catalog["glossary"], list):
         raise ValueError("Glossary must be a list.")
-
     return True
 
 def get_table_description(table_name, catalog=None):
 
     if catalog is None:
         catalog = load_catalog()
-
     table_info = catalog["tables"].get(table_name,{})
 
     return table_info.get("description", "No description available.")

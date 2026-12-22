@@ -3,7 +3,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI,Depends,HTTPException,Request
 from model.database import engine, Base
 from controller.scheduler_controller import delete_old_bookings
-from auth import get_current_user
+from auth import get_current_user,admin_user
 from pydantic import BaseModel
 from schemas.room import RoomAvailabilityRequest
 from controller.room_controller import check_room_availability
@@ -76,7 +76,7 @@ app.add_middleware(
         "/register",
         "/docs",
         "/openapi.json",
-        "/ai/ask","/ai-report"])
+        "/ai/ask"])
 @app.middleware("http")
 async def add_process_time_header(request: Request, call_next):
     start_time = time.perf_counter()
@@ -250,30 +250,23 @@ from reporter import run_report
 class AIReportRequest(BaseModel):
     question: str
 
+
 @app.post("/ai-reporter")
 def ai_reporter(data: AIReportRequest):
 
     try:
         question = data.question.strip()
-        database_name = data.database
 
         if not question:
             raise HTTPException(status_code=400,detail="Please provide a question.")
 
-        if database_name not in ("HotelManagement", "external"):
-            raise HTTPException(status_code=400,detail="Database not found.")
-
-        report = run_report(question=question, database_name=database_name)
+        report = run_report(question=question)
 
         return {
             "success": True,
             "report": report
         }
 
-    except HTTPException:
-        raise
-    except Exception:
+    except Exception as e:
         logger.exception("AI report generation failed")
-        raise HTTPException(status_code=500,detail="Unable to generate the report. Check your database configuration.")
-
-    
+        raise HTTPException(status_code=500,detail=f"AI report generation failed: {str(e)}")

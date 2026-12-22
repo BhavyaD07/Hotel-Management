@@ -1,12 +1,11 @@
 
-
 database:
 name: "Hotel Management System"
 type: "SQL Database"
 description: "Hotel operations including customers, rooms, bookings, employees, food orders, housekeeping, billing and users."
+only_described_tables: true
+exclude_tables : []
 
-exclude_tables = []
-only_described = true
 
 tables:
   public.customers:
@@ -35,15 +34,15 @@ tables:
       check_in : "guest check in date and time"
       check_out : "guest check out date and time"
       status : "booking status"
-  publicemployees:
-    description: "Hotel employee information."
+  public.employees:
+    description: " store hotel employee information."
     primary_key: id
     columns:
       id: "Employee ID. Primary key."
       employee_name: "Full name of the employee."
 
   public.food_menu:
-    description: "Hotel restaurant menu containing food items, categories, prices and availability."
+    description: "store hotel restaurant menu containing food items, categories, prices and availability."
     primary_key: id
     columns:
       id: "Food menu item ID. Primary key."
@@ -53,7 +52,7 @@ tables:
       is_available: "Boolean indicating whether the food item is currently available."
 
   public.food_order:
-    description: "Food orders associated with hotel bookings."
+    description: "store food orders associated with hotel bookings."
     primary_key: id
     columns:
       id: "Food order ID. Primary key."
@@ -64,7 +63,7 @@ tables:
       total_amount: "Total amount of the food order."
 
   public.food_order_item:
-    description: "Individual food items included in a food order. One row per ordered menu item."
+    description: "store individual food items included in a food order. One row per ordered menu item."
     primary_key: id
     columns:
       id: "Food order item ID. Primary key."
@@ -74,7 +73,7 @@ tables:
       quantity: "Number of units ordered."
 
   public.house_keeping:
-    description: "Hotel housekeeping tasks, including assigned room, booking, employee, service charge and cleaning status."
+    description: "store hotel housekeeping tasks, including assigned room, booking, employee, service charge and cleaning status."
     primary_key: id
     columns:
       id: "Housekeeping task ID. Primary key."
@@ -87,7 +86,7 @@ tables:
       cleaning_completed_at: "Date and time cleaning was completed."
 
   public.bills:
-    description: "Bills generated for hotel bookings, including room, food, chef and housekeeping charges."
+    description: "store bills generated for hotel bookings, including room, food, chef and housekeeping charges."
     primary_key: id
     columns:
       id: "Bill ID. Primary key."
@@ -100,7 +99,7 @@ tables:
       amount_paid: "Amount already paid by the customer."
 
   public.users:
-    description: "Application user accounts and access roles."
+    description: "store application user accounts and access roles."
     primary_key: id
     columns:
       id: "User ID. Primary key."
@@ -139,7 +138,7 @@ glossary:
     meaning: "SUM(bills.food_charge)."
 
   - term: "total revenue"
-    meaning: "SUM(bills.total_amount). Use bills as the source to avoid double counting charges across joined tables."
+    meaning: "SUM(bills.total_amount) use bills as the source to avoid double counting charges across joined tables."
 
   - term: "pending payment"
     meaning: "SUM(bills.total_amount - bills.amount_paid)."
