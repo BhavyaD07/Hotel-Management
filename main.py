@@ -37,8 +37,6 @@ from typing import Literal
 from ai_sql_service import generate_sql, get_database_schema
 from pydantic import BaseModel
 
-class AIReportRequest(BaseModel):
-    question: str
 load_dotenv()
 # API_KEY= os.getenv("API_KEY")
 # api_key_header= APIKeyHeader(name="x-api-key",auto_error=False)
@@ -78,7 +76,7 @@ app.add_middleware(
         "/register",
         "/docs",
         "/openapi.json",
-        "/ai/ask","/ai-reports/generate"])
+        "/ai/ask","/ai-report"])
 @app.middleware("http")
 async def add_process_time_header(request: Request, call_next):
     start_time = time.perf_counter()
@@ -218,31 +216,64 @@ def ai_room_availability(data: RoomAvailabilityRequest,db: Session = Depends(get
 
     except Exception:
         raise HTTPException(status_code=502,detail="Unable to retrieve room availability")
+from model.models import User
+from ai_sql_service import (generate_sql,get_database_schema,execute_report_sql,generate_text_response)
 
-from ai_sql_service import (generate_sql,get_database_schema,execute_report_sql)
+# class AIReportRequest(BaseModel):
+#     question: str
+# @app.post("/ai-reports/generate")
+# def generate_ai_report(request: AIReportRequest):
+#     question = request.question.strip()
+#     if not question:
+#         raise HTTPException(status_code=400,detail="enter question.")
+#     try:
+#         schema = get_database_schema()
+#         sql = generate_sql(question=question,schema=schema)
 
-@app.post("/ai-reports/generate")
-def generate_ai_report(request: AIReportRequest):
+#         report_data = execute_report_sql(sql)
+#         text_response = generate_text_response(question, report_data)
+#         return {
+#             "success": True,
+#         "question": question,
+#         "generated_sql": sql,
+#         "columns": report_data["columns"],
+#         "rows": report_data["rows"],
+#         "total_returned": report_data["total_returned"],
+#         "text_response" : text_response}
+#     except Exception as e:
+#         raise HTTPException(status_code=500, detail=f"AI report generation failed: {str(e)}" )
+import logging
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
+from reporter import run_report
 
-    question = request.question.strip()
-    if not question:
-        raise HTTPException(
-            status_code=400,detail="Please enter question.")
+class AIReportRequest(BaseModel):
+    question: str
+
+@app.post("/ai-reporter")
+def ai_reporter(data: AIReportRequest):
 
     try:
-        schema = get_database_schema()
-        sql = generate_sql(question=question,schema=schema)
+        question = data.question.strip()
+        database_name = data.database
 
-        report_data = execute_report_sql(sql)
+        if not question:
+            raise HTTPException(status_code=400,detail="Please provide a question.")
+
+        if database_name not in ("HotelManagement", "external"):
+            raise HTTPException(status_code=400,detail="Database not found.")
+
+        report = run_report(question=question, database_name=database_name)
+
         return {
             "success": True,
-        "question": question,
-        "generated_sql": sql,
-        "columns": report_data["columns"],
-        "rows": report_data["rows"],
-        "total_returned": report_data["total_returned"]
-}
+            "report": report
+        }
 
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"AI report generation failed: {str(e)}" )
+    except HTTPException:
+        raise
+    except Exception:
+        logger.exception("AI report generation failed")
+        raise HTTPException(status_code=500,detail="Unable to generate the report. Check your database configuration.")
 
+    

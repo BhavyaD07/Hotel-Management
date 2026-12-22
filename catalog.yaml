@@ -1,0 +1,154 @@
+
+
+database:
+name: "Hotel Management System"
+type: "SQL Database"
+description: "Hotel operations including customers, rooms, bookings, employees, food orders, housekeeping, billing and users."
+
+exclude_tables = []
+only_described = true
+
+tables:
+  public.customers:
+    description: "Hotel customers and guest contact information."
+    columns:
+      id: "Unique customer id"
+      customer_name: "customer full name"
+      phone: "customer phone number"
+      address: "customer address"
+
+  public.rooms:
+    description : "Hotel room information including room type,room_price,status"
+    columns:
+      id : "Unique room id"
+      room_number : "room number"
+      room_type : " room category"
+      status : "current room status"
+      room_price : "room price"
+  public.bookings:
+    description : "Customers reservations"
+    columns:
+      id : "Unique booking id"
+      customer_id : "guest reference to customer.id"
+      room-id : "room reference to room.id"
+      employee_id : "employee reference to employee.id"
+      check_in : "guest check in date and time"
+      check_out : "guest check out date and time"
+      status : "booking status"
+  publicemployees:
+    description: "Hotel employee information."
+    primary_key: id
+    columns:
+      id: "Employee ID. Primary key."
+      employee_name: "Full name of the employee."
+
+  public.food_menu:
+    description: "Hotel restaurant menu containing food items, categories, prices and availability."
+    primary_key: id
+    columns:
+      id: "Food menu item ID. Primary key."
+      food_name: "Name of the food item."
+      food_category: "Food category."
+      food_price: "Menu selling price. DECIMAL(10,2)."
+      is_available: "Boolean indicating whether the food item is currently available."
+
+  public.food_order:
+    description: "Food orders associated with hotel bookings."
+    primary_key: id
+    columns:
+      id: "Food order ID. Primary key."
+      booking_id: "Associated booking ID. References bookings.id."
+      meal_type: "Meal category, such as breakfast, lunch or dinner."
+      order_time: "Date and time when the food order was placed."
+      chef_charge: "Additional chef charge for this food order."
+      total_amount: "Total amount of the food order."
+
+  public.food_order_item:
+    description: "Individual food items included in a food order. One row per ordered menu item."
+    primary_key: id
+    columns:
+      id: "Food order item ID. Primary key."
+      order_id: "Food order ID. References food_order.id."
+      menu_id: "Food menu item ID. References food_menu.id."
+      unit_price: "Price per unit at the time of ordering."
+      quantity: "Number of units ordered."
+
+  public.house_keeping:
+    description: "Hotel housekeeping tasks, including assigned room, booking, employee, service charge and cleaning status."
+    primary_key: id
+    columns:
+      id: "Housekeeping task ID. Primary key."
+      room_id: "Room ID. References rooms.id."
+      booking_id: "Related booking ID. References bookings.id."
+      employee_id: "Assigned employee ID. References employees.id."
+      service_charge: "Housekeeping service charge."
+      status: "Housekeeping task status."
+      cleaning_started_at: "Date and time cleaning started."
+      cleaning_completed_at: "Date and time cleaning was completed."
+
+  public.bills:
+    description: "Bills generated for hotel bookings, including room, food, chef and housekeeping charges."
+    primary_key: id
+    columns:
+      id: "Bill ID. Primary key."
+      booking_id: "Associated booking ID. References bookings.id."
+      room_charge: "Total room charge."
+      food_charge: "Total food charge."
+      chef_charge: "Total chef charge."
+      service_charge: "Total housekeeping or other service charge."
+      total_amount: "Final bill amount."
+      amount_paid: "Amount already paid by the customer."
+
+  public.users:
+    description: "Application user accounts and access roles."
+    primary_key: id
+    columns:
+      id: "User ID. Primary key."
+      name: "User's full name."
+      email: "Unique user email address."
+      hashed_password: "Hashed authentication password. NEVER retrieve or expose."
+      role: "Application access role. Default value is customer."
+
+
+relationships:
+
+  - "bookings.customer_id = customers.id"
+  - "bookings.room_id = rooms.id"
+  - "bookings.employee_id = employees.id"
+  - "food_order.booking_id = bookings.id"
+  - "food_order_item.order_id = food_order.id"
+  - "food_order_item.menu_id = food_menu.id"
+  - "house_keeping.room_id = rooms.id"
+  - "house_keeping.booking_id = bookings.id"
+  - "house_keeping.employee_id = employees.id"
+  - "bills.booking_id = bookings.id"
+
+
+glossary:
+
+  - term: "customer"
+    meaning: "A person registered in the customers table."
+
+  - term: "booking"
+    meaning: "A room reservation recorded in the bookings table."
+
+  - term: "room revenue"
+    meaning: "SUM(bills.room_charge)."
+
+  - term: "food revenue"
+    meaning: "SUM(bills.food_charge)."
+
+  - term: "total revenue"
+    meaning: "SUM(bills.total_amount). Use bills as the source to avoid double counting charges across joined tables."
+
+  - term: "pending payment"
+    meaning: "SUM(bills.total_amount - bills.amount_paid)."
+
+  - term: "available food"
+    meaning: "Food menu items where is_available = TRUE."
+
+  - term: "housekeeping tasks"
+    meaning: "Records stored in house_keeping."
+
+  - term: "booking duration"
+    meaning: "Difference between bookings.check_out and bookings.check_in."
