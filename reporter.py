@@ -105,9 +105,7 @@ def validate_sql(sql,allowed_tables,dialect="postgres"):
     if not isinstance(parsed, exp.Select):
         raise ValueError("only SELECT queries are allowed.")
 
-    if parsed.args.get("into") or parsed.args.get("locks"):
-        raise ValueError("Unsafe SELECT operation.")
-
+    
     forbidden = {
         "insert",
         "update",

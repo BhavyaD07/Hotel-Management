@@ -269,4 +269,4 @@ def ai_reporter(data: AIReportRequest):
         }
     except Exception as e:
         logger.exception("AI report generation failed")
-        raise HTTPException(status_code=500,detail=f"AI report generation failed: {str(e)}")
+        raise HTTPException(status_code=500,detail=str(e))
