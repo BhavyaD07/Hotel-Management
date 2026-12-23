@@ -121,7 +121,7 @@ def validate_sql(sql,allowed_tables,dialect="postgres"):
     for node in parsed.walk():
 
         if node.__class__.__name__.lower() in forbidden:
-            raise ValueError("data changed .")
+            raise ValueError("data changed")
 
     allowed = {table.lower()for table in allowed_tables}
 

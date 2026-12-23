@@ -259,17 +259,14 @@ def ai_reporter(data: AIReportRequest):
 
     try:
         question = data.question.strip()
-
         if not question:
             raise HTTPException(status_code=400,detail="Please provide a question.")
 
         report = run_report(question=question)
-
         return {
             "success": True,
             "report": report
         }
-
     except Exception as e:
         logger.exception("AI report generation failed")
         raise HTTPException(status_code=500,detail=f"AI report generation failed: {str(e)}")
