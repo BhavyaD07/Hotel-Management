@@ -1,63 +1,53 @@
 import json
-import fnmatch
 import logging
-
-from ai.llm import model
-from sqlalchemy import text
-from sqlalchemy.exc import SQLAlchemyError
-
-from catalog import load_catalog
 
 import sqlglot
 from sqlglot import exp
+from sqlalchemy import text
+from sqlalchemy.exc import SQLAlchemyError
 
-from dbconnect import (get_database_engine,get_database_dialect,get_database_name)
+from ai.llm import model
+from catalog import build_schema_context
+from dbconnect import get_database_engine, get_database_dialect, get_database_name
 
-from schema_discovery import (discover_database_schema)
 logger = logging.getLogger(__name__)
 
 
-def build_schema_context():
+def select_relevant_tables(question: str, schema: str, allowed_tables: list[str]) -> list[str]:
+    """ask the model to select catalog tables, then constrain its answer to YAML."""
+    prompt = f"""
+Choose only the database tables needed to answer the user's question.
+Then return a JSON array of exact table names, with no Markdown or explanation.
+Do not invent names and choose bridge tables when required by the relationships.
 
-    database_name = get_database_name()
+Available schema:
+{schema}
 
-    schema_data = discover_database_schema()
-    catalog = load_catalog()
-    schema_text = json.dumps(schema_data, indent=2)
-    allowed_tables = []
-    excluded_patterns = catalog.get("exclude_tables", [])
+Allowed table names: {json.dumps(allowed_tables)}
 
-    only_described = catalog.get("only_described_tables", False)
-    catalog_tables = catalog.get("tables", {})
-    for table in schema_data["tables"]:
-        table_name = table["name"]
-
-        excluded = any(fnmatch.fnmatch(table_name.lower(),pattern.lower())
-            for pattern in excluded_patterns )
-
-        if excluded:
-            continue
-        if only_described and table_name not in catalog_tables:
-            continue
-        allowed_tables.append(table_name)
-
-        description = catalog_tables.get(table_name, {}).get("description", "")
-
-        if description:
-            schema_text += (f"{table_name}: {description}")
-
-    schema_text += "\n\nBusiness relationships:\n"
-
-    for relationship in catalog.get("relationships", []):
-        schema_text += f"\n{relationship}"
-
-    schema_text += "\n\nBusiness glossary:\n"
-
-    for item in catalog.get("glossary", []):
-
-        schema_text += (f"\n{item.get('term')}: "f"{item.get('meaning')}")
-
-    return schema_text, allowed_tables
+Question:
+{question}
+"""
+    try:
+        response = model.invoke(prompt)
+        content = response.content.strip()
+        content = content.replace("```json", "").replace("```", "").strip()
+        selected = json.loads(content)
+        if not isinstance(selected, list):
+            raise ValueError("Table selector did not return a JSON array.")
+        allowed_lookup = {name.lower(): name for name in allowed_tables}
+        result = []
+        for item in selected:
+            if isinstance(item, str) and item.lower() in allowed_lookup:
+                exact_name = allowed_lookup[item.lower()]
+                if exact_name not in result:
+                    result.append(exact_name)
+        if result:
+            return result
+        logger.warning("ai table selection was empty")
+    except Exception:
+        logger.exception("ai table selection failed")
+    return allowed_tables
 
 
 
@@ -87,42 +77,31 @@ RULES:
     sql = sql.replace("```sql", "").replace("```", "").strip()
     return sql
 
+def _allowed_table_names(allowed_tables: list[str]) -> tuple[set[str], dict[str, list[str]]]:
+    full_names = {name.lower() for name in allowed_tables}
+    short_names: dict[str, list[str]] = {}
+    for name in full_names:
+        short_names.setdefault(name.split(".")[-1], []).append(name)
+    return full_names, short_names
 
-def validate_sql(sql,allowed_tables,dialect="postgres"):
-
+def validate_sql(sql: str, allowed_tables: list[str], dialect: str = "postgres") -> str:
     if not sql or not sql.strip():
-        raise ValueError("sql query cannot be empty.")
+        raise ValueError("SQL query cannot be empty.")
     try:
-        statements = sqlglot.parse(sql,read=dialect)
-    except Exception as e:
-        raise ValueError(f"invalid SQL syntax: {e}")
+        statements = sqlglot.parse(sql, read=dialect)
+    except Exception as exc:
+        raise ValueError(f"Invalid SQL syntax: {exc}") from exc
 
     if len(statements) != 1 or statements[0] is None:
         raise ValueError("Only one SQL statement is allowed.")
 
     parsed = statements[0]
-
     if not isinstance(parsed, exp.Select):
-        raise ValueError("only SELECT queries are allowed.")
+        raise ValueError("Only SELECT queries are allowed.")
+    if parsed.args.get("into"):
+        raise ValueError("SELECT INTO is not allowed.")
 
-    
-    forbidden = {
-        "insert",
-        "update",
-        "delete",
-        "create",
-        "drop",
-        "alter",
-        "command",
-        "truncatetable"}
-
-    for node in parsed.walk():
-
-        if node.__class__.__name__.lower() in forbidden:
-            raise ValueError("data changed")
-
-    allowed = {table.lower()for table in allowed_tables}
-
+    allowed, short_names = _allowed_table_names(allowed_tables)
     cte_names = {cte.alias_or_name.lower() for cte in parsed.find_all(exp.CTE)}
 
     for table in parsed.find_all(exp.Table):
@@ -130,104 +109,87 @@ def validate_sql(sql,allowed_tables,dialect="postgres"):
         if table_name in cte_names:
             continue
         if table.catalog:
-            raise ValueError(" table references are not allowed." )
+            raise ValueError("Catalog-qualified table references are not allowed.")
         if table.db:
-
-            full_name = (f"{table.db}.{table.name}").lower()
-
+            full_name = f"{table.db}.{table.name}".lower()
             if full_name not in allowed:
                 raise ValueError(f"Table not allowed: {full_name}")
-
         else:
-
-            matches = [
-                name
-                for name in allowed
-                if name.split(".")[-1] == table_name]
-
+            matches = short_names.get(table_name, [])
             if len(matches) != 1:
                 raise ValueError(f"Unknown or ambiguous table: {table.name}")
 
     return parsed.sql(dialect=dialect)
 
 
-
-def execute_report_sql(sql,engine,allowed_tables,dialect="postgres",max_rows=500):
-
-    safe_sql = validate_sql(sql,allowed_tables,dialect)
+def execute_report_sql(
+    sql: str, engine, allowed_tables: list[str], dialect: str = "postgres",max_rows: int = 500) -> dict:
+    safe_sql = validate_sql(sql, allowed_tables, dialect)
     try:
         with engine.connect() as connection:
             with connection.begin():
                 if dialect == "postgres":
                     connection.execute(text("SET TRANSACTION READ ONLY"))
                     connection.execute(text("SET LOCAL statement_timeout = '10s'"))
-
                 result = connection.execute(text(safe_sql))
                 columns = list(result.keys())
                 rows = result.fetchmany(max_rows + 1)
+                truncated = len(rows) > max_rows
                 rows = rows[:max_rows]
-                data = [dict(zip(columns, row))
-                    for row in rows]
-
+                data = [dict(zip(columns, row)) for row in rows]
         return {
             "sql": safe_sql,
             "columns": columns,
             "rows": data,
-            "total_returned": len(data)
+            "total_returned": len(data),
+            "truncated": truncated,
         }
-
-    except SQLAlchemyError as e:
+    except SQLAlchemyError as exc:
         logger.exception("SQL execution failed")
-        raise RuntimeError(f"database query execution failed: {str(e)}")
+        raise RuntimeError(f"Database query execution failed: {exc}") from exc
 
 
-def generate_text_response(question, result):
+def generate_text_response(question: str, result: dict) -> str:
     prompt = f"""You are a professional hotel management reporting assistant.
-
-USER QUESTION:{question}
-
-DATABASE RESULTS:{json.dumps(result, default=str)}
-
-1. Explain the results in simple English.
-2. Do not invent information.
-3. If no records are found, mention that.
-4. If results are truncated, mention that only the first returned records are being shown.
-5. Give a professional answer.
-"""
+USER QUESTION: {question}
+DATABASE RESULTS: {json.dumps(result, default=str)}
+Explain the results in simple English. 
+Do not invent information. 
+Mention when there are no records or when the displayed rows are truncated."""
     response = model.invoke(prompt)
-
     return response.content.strip()
 
-def run_report(question):
 
+
+
+def run_report(question: str) -> dict:
     if not question or not question.strip():
-        raise ValueError("provide a valid question.")
+        raise ValueError("Provide a valid question.")
 
-    logger.info("starting ai report generation")
-
-    database_name = get_database_name()
-    logger.info("Connected database: %s",database_name)
+    logger.info("Starting AI report generation")
     schema, allowed_tables = build_schema_context()
     if not allowed_tables:
-        raise ValueError("table is not allowed")
-    
-    dialect = get_database_dialect()
+        raise ValueError("No tables are enabled in catalog.yaml.")
 
-    sql= generate_sql(question,schema,dialect)
-    logger.info("Generated SQL: %s", sql)
+    selected_tables = select_relevant_tables(question, schema, allowed_tables)
+    schema, selected_allowed_tables = build_schema_context(selected_tables)
+
+    dialect = get_database_dialect()
+    sql = generate_sql(question, schema, dialect)
 
     engine = get_database_engine()
-
-    result = execute_report_sql(sql,engine,allowed_tables,dialect)
+    result = execute_report_sql(sql, engine, selected_allowed_tables, dialect)
     answer = generate_text_response(question, result)
-    logger.info("AI report generated successfully")
 
     return {
         "question": question,
-        "database": database_name,
+        "database": get_database_name(),
         "generated_sql": result["sql"],
         "columns": result["columns"],
         "rows": result["rows"],
         "total_returned": result["total_returned"],
-        "answer": answer
+        "truncated": result["truncated"],
+        "answer": answer,
     }
+
+

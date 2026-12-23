@@ -1,12 +1,12 @@
 
+
 database:
-name: "Hotel Management System"
-type: "SQL Database"
-description: "Hotel operations including customers, rooms, bookings, employees, food orders, housekeeping, billing and users."
+  name: "Hotel Management System"
+  type: "PostgreSQL"
+  description: "Hotel operations including customers, rooms, bookings, employees, food orders, housekeeping, billing and users."
+
 only_described_tables: true
-exclude_tables : []
-
-
+exclude_tables: []
 tables:
   public.customers:
     description: "Hotel customers and guest contact information."
@@ -29,13 +29,13 @@ tables:
     columns:
       id : "Unique booking id"
       customer_id : "guest reference to customer.id"
-      room-id : "room reference to room.id"
+      room_id : "room reference to room.id"
       employee_id : "employee reference to employee.id"
       check_in : "guest check in date and time"
       check_out : "guest check out date and time"
       status : "booking status"
   public.employees:
-    description: " store hotel employee information."
+    description:  "store hotel employee information."
     primary_key: id
     columns:
       id: "Employee ID. Primary key."

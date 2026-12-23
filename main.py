@@ -114,7 +114,6 @@ class AIQuestion(BaseModel):
 from fastapi import HTTPException
 
 
-
 @app.post("/ai/ask")
 async def ask_hotel_ai(data: AIQuestion):
     try:
