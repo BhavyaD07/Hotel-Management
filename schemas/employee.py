@@ -13,4 +13,4 @@ class EmployeeResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: int
-    employee_name: Optional[int] = None
+    employee_name: Optional[str] = None

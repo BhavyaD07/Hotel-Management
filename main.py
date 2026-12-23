@@ -72,11 +72,15 @@ app.add_middleware(
     secret_key=SECRET_KEY,
     algorithms=["HS256"],
     public_paths=[
+        "/",
         "/login",
         "/register",
         "/docs",
+        "/docs/oauth2-redirect",
         "/openapi.json",
-        "/ai/ask"])
+        "/ai/ask"
+    ]
+)
 @app.middleware("http")
 async def add_process_time_header(request: Request, call_next):
     start_time = time.perf_counter()

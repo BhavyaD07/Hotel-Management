@@ -50,36 +50,3 @@ def discover_database_schema():
 
     return schema_result
 
-def format_schema_for_ai(schema_data):
-
-    output = []
-
-    output.append(f"Database: {schema_data['database']}")
-
-    output.append("\nDatabase Tables:\n")
-
-    for table in schema_data["tables"]:
-
-        output.append(f"\nTable: {table['name']}")
-
-        for column in table["columns"]:
-
-            primary_key = ("PRIMARY KEY" if column["primary_key"] else "" )
-            nullable = (" NULLABLE" if column["nullable"]else " NOT NULL")
-
-            output.append(
-                f"  - {column['name']} "
-                f"({column['type']})"
-                f"{primary_key}{nullable}")
-
-    output.append("\n\nDatabase Relationships:\n")
-
-    for relationship in schema_data["relationships"]:
-
-        output.append(
-            f"{relationship['from_table']}."f"{relationship['from_columns']} "
-            f"references "
-            f"{relationship['to_table']}."
-            f"{relationship['to_columns']}")
-
-    return "\n".join(output)

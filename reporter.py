@@ -13,7 +13,7 @@ from sqlglot import exp
 
 from dbconnect import (get_database_engine,get_database_dialect,get_database_name)
 
-from schema_discovery import (discover_database_schema,format_schema_for_ai)
+from schema_discovery import (discover_database_schema)
 logger = logging.getLogger(__name__)
 
 
@@ -23,7 +23,7 @@ def build_schema_context():
 
     schema_data = discover_database_schema()
     catalog = load_catalog()
-    schema_text = format_schema_for_ai(schema_data)
+    schema_text = json.dumps(schema_data, indent=2)
     allowed_tables = []
     excluded_patterns = catalog.get("exclude_tables", [])
 
