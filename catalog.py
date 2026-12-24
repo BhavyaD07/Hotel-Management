@@ -45,7 +45,7 @@ def extract_database_structure(catalog: dict[str, Any] | None = None) -> dict[st
             "name": table_name,
             "description": info.get("description", ""),
             "primary_key": info.get("primary_key"),
-            "columns": columns,
+            "columns": columns
         })
 
     return {
@@ -54,9 +54,8 @@ def extract_database_structure(catalog: dict[str, Any] | None = None) -> dict[st
         "description": database.get("description", ""),
         "tables": tables,
         "relationships": catalog.get("relationships", []),
-        "glossary": catalog.get("glossary", []),
+        "glossary": catalog.get("glossary", [])
     }
-
 
 def build_schema_context(selected_tables: list[str] | None = None):
     """Return AI-readable schema text and YAML-approved table names.
@@ -66,7 +65,7 @@ def build_schema_context(selected_tables: list[str] | None = None):
 
     schema = extract_database_structure()
     selected = {name.lower() for name in selected_tables} if selected_tables is not None else None
-    if not schema["tables"]:
+    if not schema["tables"]: 
         raise ValueError("The catalog does not contain any usable tables.")
 
     lines = [

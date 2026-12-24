@@ -178,8 +178,7 @@ def run_report(question: str) -> dict:
         allowed_tables)
 
 
-    schema, selected_allowed_tables = build_schema_context(
-        selected_tables)
+    schema, selected_allowed_tables = build_schema_context(selected_tables)
 
     dialect = get_database_dialect()
     sql = generate_sql(question, schema, dialect)
