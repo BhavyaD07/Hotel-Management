@@ -1,7 +1,4 @@
-"""Load and normalize the YAML business catalog.
-
-Schema discovery is intentionally file-only: this module never imports or connects
-to SQLAlchemy or the application database.
+"""Load the YAML business catalog.
 """
 from pathlib import Path
 from typing import Any
@@ -28,7 +25,7 @@ def _is_excluded(table_name: str, patterns: list[str]) -> bool:
         for pattern in patterns)
 
 
-def extract_database_structure(catalog: dict[str, Any]) -> dict[str, Any]:
+def extract_database_structure(catalog: dict[str, Any] | None = None) -> dict[str, Any]:
     """Build a structured schema from catalog.yaml."""
     catalog = catalog or load_catalog()
     database = catalog.get("database", {})
@@ -61,20 +58,21 @@ def extract_database_structure(catalog: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def build_schema_context(selected_table: list[str]) -> tuple[str, list[str]]:
-    """return AI-readable schema text and YAML-approved table names.
-    when selected_tables is supplied, include only those catalog tables.
+def build_schema_context(selected_tables: list[str] | None = None):
+    """Return AI-readable schema text and YAML-approved table names.
+
+    When selected_tables is supplied, include only those catalog tables.
     """
+
     schema = extract_database_structure()
-    selected = {name.lower() for name in selected_table} if selected_table is not None else None
+    selected = {name.lower() for name in selected_tables} if selected_tables is not None else None
     if not schema["tables"]:
-        raise ValueError("catalog does not contain allowed tables.")
+        raise ValueError("The catalog does not contain any usable tables.")
 
     lines = [
         f"Database: {schema['database']}",
         f"Database type: {schema['type']}",
-        f"Database description: {schema['description']}",
-    ]
+        f"Database description: {schema['description']}"]
     allowed_tables = []
 
     for table in schema["tables"]:
@@ -102,17 +100,3 @@ def build_schema_context(selected_table: list[str]) -> tuple[str, list[str]]:
 
     return "\n".join(lines), allowed_tables
 
-
-def get_table_description(table_name: str, catalog: dict[str, Any] | None = None) -> str:
-    catalog = catalog or load_catalog()
-    return catalog.get("tables", {}).get(table_name, {}).get(
-        "description", "description not available")
-
-
-def get_column_description(
-    table_name: str, column_name: str, catalog: dict[str, Any] | None = None) -> str:
-    catalog = catalog or load_catalog()
-    return catalog.get("tables", {}).get(table_name, {}).get("columns", {}).get(column_name, "description not available")
-
-
-def 

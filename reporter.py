@@ -160,25 +160,41 @@ Mention when there are no records or when the displayed rows are truncated."""
     return response.content.strip()
 
 
-
-
 def run_report(question: str) -> dict:
     if not question or not question.strip():
         raise ValueError("Provide a valid question.")
 
     logger.info("Starting AI report generation")
+
     schema, allowed_tables = build_schema_context()
+
     if not allowed_tables:
         raise ValueError("No tables are enabled in catalog.yaml.")
 
-    selected_tables = select_relevant_tables(question, schema, allowed_tables)
-    schema, selected_allowed_tables = build_schema_context(selected_tables)
+   
+    selected_tables = select_relevant_tables(
+        question,
+        schema,
+        allowed_tables)
+
+
+    schema, selected_allowed_tables = build_schema_context(
+        selected_tables)
 
     dialect = get_database_dialect()
     sql = generate_sql(question, schema, dialect)
 
+
     engine = get_database_engine()
-    result = execute_report_sql(sql, engine, selected_allowed_tables, dialect)
+
+    result = execute_report_sql(
+        sql,
+        engine,
+        selected_allowed_tables,
+        dialect
+    )
+
+
     answer = generate_text_response(question, result)
 
     return {
@@ -191,5 +207,3 @@ def run_report(question: str) -> dict:
         "truncated": result["truncated"],
         "answer": answer,
     }
-
-
